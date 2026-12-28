@@ -5,7 +5,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/psi-api ./apps/psi-api
 RUN pnpm install --frozen-lockfile --filter @yoginetwork/psi-api...
 RUN pnpm --filter @yoginetwork/psi-api build
-RUN pnpm --filter @yoginetwork/psi-api deploy --prod /deploy
+RUN pnpm --filter @yoginetwork/psi-api deploy --legacy --prod /deploy
 FROM node:22-alpine
 ENV NODE_ENV=production PORT=8080
 WORKDIR /app

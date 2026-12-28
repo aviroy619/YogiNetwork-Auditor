@@ -17,16 +17,13 @@ The public site block deliberately has no `tls` directive. Confirm that this pub
 
 ## Client IP trust across the two proxies
 
-Do **not** trust arbitrary incoming `X-Forwarded-For` or `X-Real-IP` values. Public Caddy should use its normal `reverse_proxy` forwarding behavior; the internal Caddy route overwrites `X-Real-IP` with its own `{client_ip}` value. Until the direct public-Caddy peer addresses are verified and explicitly trusted by internal Caddy, `{client_ip}` is the direct public-Caddy address. This is the safe fallback, but many users will share one IP quota.
+`internal-caddy` currently has `172.30.2.30` on `dofollo-net` and `10.0.3.4` on `proxy-overlay`. The API's `TRUSTED_PROXY_IPS` is set to **only** `172.30.2.30` in `.env.example`; the deployed `.env` remains editable if that container IP changes. The API accepts `X-Real-IP` only from this exact socket peer and only as a single valid IP address. A direct request from any other container cannot set its quota identity by sending forwarding headers.
 
-Before enabling per-client IP quotas on production:
+The public Caddy route overwrites client-supplied `X-Forwarded-For`, `X-Real-IP`, and `X-Verified-Client-IP` with its observed direct peer. It removes Cloudflare client-IP headers until Cloudflare's edge addresses and forwarding behavior have been verified. The internal route uses a `remote_ip` matcher to accept the verified header only from authorized public Caddy peer IPs on `proxy-overlay`. It rejects other direct peers and rewrites `X-Real-IP` before forwarding to the API. The matcher placeholder **must** be replaced with the actual source IP(s) seen by `internal-caddy`; `10.0.3.4` is the internal Caddy's own overlay address, not the public peer. No global `trusted_proxies` setting or existing route needs to change. Never use `trusted_proxies 0.0.0.0/0`.
 
-1. Verify the actual direct peer IP address or addresses seen by `internal-caddy` for traffic from `YN_STACK_rl-caddy` on `proxy-overlay`. Inspect the proxy containers and internal Caddy access logs; do not infer trust solely from a network's broad private CIDR.
-2. Merge `trusted_proxies static <verified-public-caddy-IP/32> ...` and `trusted_proxies_strict` as separate directives inside `servers` in the **existing** internal Caddy global options block, using the syntax supported by the installed Caddy version. Do not create a second global options block. Verify `{client_ip}` with requests from separate client IPs.
-3. Obtain the `internal-caddy` address on `dofollo-net` with `docker inspect internal-caddy --format '{{with index .NetworkSettings.Networks "dofollo-net"}}{{.IPAddress}}{{end}}'`. Put only this exact direct-peer address in the API's `TRUSTED_PROXY_IPS` setting. Restart the API container after changing `.env` or after the internal Caddy address changes.
-4. Verify that the API sees distinct client IPs through the two-layer chain before relying on `DAILY_IP_LIMIT`. Until then, keep `TRUSTED_PROXY_IPS` empty; installation and global quotas still apply.
+Swarm ingress can make public Caddy's `{remote_host}` a gateway or ingress-node address rather than the browser's address. If that happens, several users share one IP quota even though forwarding is safe. Do not claim per-client enforcement until two requests from distinct external networks are shown to arrive with different `X-Verified-Client-IP` values at internal Caddy and different derived client IPs at the API. The backend unit tests cover distinct valid client IPs and rejected spoofed headers, but cannot verify the production Swarm path. Correct the ingress source-IP path or configure an explicitly trusted upstream mechanism before relying on `DAILY_IP_LIMIT`.
 
-The API accepts an `X-Real-IP` value only from an exact `TRUSTED_PROXY_IPS` socket peer and only when the value is a single valid IP address. It never reads arbitrary forwarded chains directly.
+If Cloudflare is enabled later, `{remote_host}` becomes a Cloudflare edge IP. Continue to ignore client-supplied `CF-Connecting-IP` until requests are proven to originate from Cloudflare's published IP ranges and the edge route explicitly validates and overwrites its verified-client header. Re-test with two client networks after that change. Installation and global quotas remain effective while per-client IP behavior is under verification.
 
 ## Preparation commands on the Linux server
 
@@ -39,6 +36,7 @@ cp .env.example .env
 chmod 600 .env
 sed -i 's|^ALLOWED_ORIGIN=.*|ALLOWED_ORIGIN=chrome-extension://lliiegbjdjmpepfdpcpcgnemmmjjkbcb|' .env
 ${EDITOR:-vi} .env
+docker inspect internal-caddy --format '{{with index .NetworkSettings.Networks "dofollo-net"}}{{.IPAddress}}{{end}}'
 docker network inspect dofollo-net --format '{{.Name}} {{.Driver}}'
 docker compose -f compose.yaml config --quiet
 docker compose -f compose.yaml build

@@ -5,6 +5,19 @@ api.yoginetwork.in {
     encode gzip
     import security
     reverse_proxy http://internal-caddy:80 {
+        # Replace client-supplied forwarding values with the direct peer seen
+        # by this public edge. If Swarm ingress masks that peer, IP quotas
+        # remain unverified until the ingress path is corrected.
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Verified-Client-IP {remote_host}
+        header_up -CF-Connecting-IP
+        header_up -True-Client-IP
+        header_up -Forwarded
+        header_up -X-Client-IP
+        header_up -X-Original-Forwarded-For
         transport http {
             read_timeout 140s
         }

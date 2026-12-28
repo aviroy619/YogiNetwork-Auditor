@@ -1,12 +1,27 @@
 # Add this site block to /opt/stacks/internal-caddy/caddy/Caddyfile.
 # This Caddy container is on both proxy-overlay and dofollo-net.
 http://api.yoginetwork.in {
-    reverse_proxy yoginetwork-psi-api:8080 {
-        # {client_ip} uses the direct peer until the public Caddy addresses
-        # are explicitly configured as trusted proxies in this Caddyfile.
-        header_up X-Real-IP {client_ip}
-        transport http {
-            read_timeout 140s
+    # Replace this placeholder with only the verified source IP(s) of
+    # YN_STACK_rl-caddy as seen by internal-caddy on proxy-overlay.
+    @authorized_public_caddy remote_ip <VERIFIED_PUBLIC_CADDY_PEER_IP>
+    handle @authorized_public_caddy {
+        reverse_proxy yoginetwork-psi-api:8080 {
+            # The public edge overwrites this header from its direct peer.
+            # The API trusts this result only from internal-caddy's exact IP.
+            header_up X-Real-IP {header.X-Verified-Client-IP}
+            header_up -X-Verified-Client-IP
+            header_up -X-Forwarded-For
+            header_up -CF-Connecting-IP
+            header_up -True-Client-IP
+            header_up -Forwarded
+            header_up -X-Client-IP
+            header_up -X-Original-Forwarded-For
+            transport http {
+                read_timeout 140s
+            }
         }
+    }
+    handle {
+        respond "Forbidden" 403
     }
 }

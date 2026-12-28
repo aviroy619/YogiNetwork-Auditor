@@ -1,6 +1,7 @@
 // Bundles the extension for Chrome. Browsers cannot resolve bare package names,
 // so every workspace package is inlined into the two entry points.
 import { build } from 'esbuild';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -29,9 +30,17 @@ await build({
 await cp(join(root, 'manifest.json'), join(dist, 'manifest.json'));
 await mkdir(join(dist, 'popup'), { recursive: true });
 
-// Brand logo from the repository's assets folder, copied unchanged (the guide forbids recoloring it).
+// Storefront icon: the SVG source is shown in the popup header; PNG sizes drive the toolbar icon.
+// PNGs are made once from the SVG (see the ImageMagick commands in the chat) and must exist before building.
 await mkdir(join(dist, 'icons'), { recursive: true });
-await cp(join(root, '..', '..', 'assets', 'Yogi Network logo (1).png'), join(dist, 'icons', 'icon.png'));
+await cp(join(root, 'icon-source', 'local-business.svg'), join(dist, 'icons', 'local-business.svg'));
+for (const size of [16, 48, 128]) {
+  const source = join(root, 'icon-source', `icon-${size}.png`);
+  if (!existsSync(source)) {
+    throw new Error(`Missing ${source}. Convert icon-source/local-business.svg to icon-${size}.png first.`);
+  }
+  await cp(source, join(dist, 'icons', `icon-${size}.png`));
+}
 await cp(join(root, 'src/popup/popup.html'), join(dist, 'popup/popup.html'));
 await cp(join(root, 'src/popup/popup.css'), join(dist, 'popup/popup.css'));
 

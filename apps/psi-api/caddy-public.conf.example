@@ -1,0 +1,12 @@
+# Add this site block to /opt/stacks/rabbitloader-saas/caddy/Caddyfile.
+# Caddy must be able to obtain a certificate for this hostname. Do not reuse
+# the api.rankmerabbit.com certificate or its secrets.
+api.yoginetwork.in {
+    encode gzip
+    import security
+    reverse_proxy http://internal-caddy:80 {
+        transport http {
+            read_timeout 140s
+        }
+    }
+}

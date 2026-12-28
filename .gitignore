@@ -4,3 +4,4 @@ coverage/
 .env
 .env.local
 *.log
+apps/chrome-extension/test-artifacts/

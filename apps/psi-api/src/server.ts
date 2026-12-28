@@ -4,6 +4,7 @@ import { normalizePublicUrl } from './safety.js';
 import { normalizePsi, type Strategy } from './normalize.js';
 import { quotaKeys, remaining, secondsUntilUtcMidnight } from './quota.js';
 import { BusyError, QuotaError, runCachedPsi } from './service.js';
+import { clientIp } from './proxy-ip.js';
 
 const port = Number(process.env['PORT'] ?? 8080);
 const apiKey = process.env['GOOGLE_PSI_API_KEY'];
@@ -23,10 +24,7 @@ function installationOf(req: IncomingMessage): string | null {
   return typeof value === 'string' && /^[a-f0-9-]{36}$/i.test(value) ? value.toLowerCase() : null;
 }
 function ipOf(req: IncomingMessage): string {
-  const socketIp = req.socket.remoteAddress ?? 'unknown';
-  const trusted = (process.env['TRUSTED_PROXY_IPS'] ?? '').split(',').map((ip) => ip.trim()).includes(socketIp);
-  const forwarded = req.headers['x-real-ip'];
-  return trusted && typeof forwarded === 'string' && forwarded.length < 64 ? forwarded : socketIp;
+  return clientIp(req.socket.remoteAddress ?? 'unknown', req.headers['x-real-ip'], process.env['TRUSTED_PROXY_IPS'] ?? '');
 }
 async function readBody(req: IncomingMessage): Promise<unknown> {
   let body = '';

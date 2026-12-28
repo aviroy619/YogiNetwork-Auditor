@@ -9,15 +9,19 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "typecheck:test": "tsc -p tsconfig.test.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:popup": "node scripts/verify-popup.mjs"
   },
   "dependencies": {
+    "@radix-ui/react-accordion": "^1.3.8",
+    "@radix-ui/react-slot": "^1.5.6",
+    "@radix-ui/react-tabs": "^1.2.8",
     "@yoginetwork/axe": "workspace:*",
     "@yoginetwork/browser-dom": "workspace:*",
     "@yoginetwork/collector-html": "workspace:*",
     "@yoginetwork/contracts": "workspace:*",
-    "@yoginetwork/crawler": "workspace:*",
     "@yoginetwork/core": "workspace:*",
+    "@yoginetwork/crawler": "workspace:*",
     "@yoginetwork/reporting": "workspace:*",
     "@yoginetwork/rules-accessibility": "workspace:*",
     "@yoginetwork/rules-local-seo": "workspace:*",
@@ -25,11 +29,24 @@
     "@yoginetwork/rules-schema": "workspace:*",
     "@yoginetwork/rules-technical-seo": "workspace:*",
     "@yoginetwork/rules-tracking": "workspace:*",
-    "axe-core": "^4.10.0"
+    "axe-core": "^4.10.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/chrome": "^0.0.268",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.25.0",
+    "playwright": "^1.66.1",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   }

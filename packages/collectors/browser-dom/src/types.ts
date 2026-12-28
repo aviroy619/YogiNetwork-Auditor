@@ -237,6 +237,9 @@ export interface BrowserPerformanceEvidence {
   resources: readonly BrowserResourceTiming[];
   resourceCount: number;
   resourcesTruncated: boolean;
+  /** Buffered browser observations; null when the API or entries are unavailable. */
+  lcpMs?: number | null;
+  cls?: number | null;
 }
 
 export interface BrowserMainContentEvidence {

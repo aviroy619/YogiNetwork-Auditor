@@ -99,6 +99,8 @@ export function buildPagePerformance(capture: PageCapture): PagePerformanceEvide
     renderBlocking: null,
   }));
   const fcp = capture.performance.paint.firstContentfulPaintMs;
+  const lcp = capture.performance.lcpMs ?? null;
+  const cls = capture.performance.cls ?? null;
   return {
     url: capture.url,
     context: {
@@ -111,6 +113,6 @@ export function buildPagePerformance(capture: PageCapture): PagePerformanceEvide
     server: navigation === null ? null : { url: capture.url, ttfbMs: navigation.ttfbMs, statusCode: null },
     redirect: null,
     resources,
-    metrics: fcp === null ? null : { source: 'browser', device, fcpMs: fcp },
+    metrics: fcp === null && lcp === null && cls === null ? null : { source: 'browser', device, fcpMs: fcp, lcpMs: lcp, cls },
   };
 }

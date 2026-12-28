@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeAxeResults } from '@yoginetwork/axe';
 import type { BrowserPerformanceEvidence } from '@yoginetwork/browser-dom';
-import { runPageAudit } from '../src/audit/run-audit.js';
+import { runPageAudit, runPageAuditDetailed } from '../src/audit/run-audit.js';
 import type { PageCapture } from '../src/audit/page-capture.js';
 
 const URL = 'https://example.test/contact';
@@ -73,5 +73,19 @@ describe('runPageAudit', () => {
     const report = await runPageAudit({ capture: CAPTURE, axe: null });
     expect(report.results.length).toBeGreaterThan(0);
     expect(report.results.some((result) => result.status === 'error')).toBe(false);
+  });
+
+  it('does not require business details or LocalBusiness schema on an arbitrary page', async () => {
+    const report = await runPageAudit({ capture: CAPTURE, axe: null });
+    expect(report.findings.filter((finding) => finding.ruleId.startsWith('local-seo.missing-'))).toHaveLength(0);
+  });
+  it('reports a malformed email contact link on the active page', async () => {
+    const capture = { ...CAPTURE, renderedHtml: CAPTURE.renderedHtml.replace('</main>', '<a href="mailto:broken">Email</a></main>') };
+    const report = await runPageAudit({ capture, axe: null });
+    expect(report.findings.some((finding) => finding.ruleId === 'local-seo.invalid-email-link')).toBe(true);
+  });
+  it('does not classify a general site name alone as a local business', async () => {
+    const capture = { ...CAPTURE, renderedHtml: CAPTURE.renderedHtml.replace('</head>', '<meta property="og:site_name" content="Example News"></head>') };
+    expect((await runPageAuditDetailed({ capture, axe: null })).localBusinessApplicable).toBe(false);
   });
 });

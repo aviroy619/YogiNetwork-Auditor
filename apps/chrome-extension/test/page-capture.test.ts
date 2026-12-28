@@ -43,7 +43,7 @@ describe('buildPagePerformance', () => {
     const evidence = buildPagePerformance(BASE);
     expect(evidence.context?.source).toBe('browser');
     expect(evidence.context?.device).toBe('mobile');
-    expect(evidence.metrics).toEqual({ source: 'browser', device: 'mobile', fcpMs: 240 });
+    expect(evidence.metrics).toEqual({ source: 'browser', device: 'mobile', fcpMs: 240, lcpMs: null, cls: null });
     expect(evidence.server?.ttfbMs).toBe(120);
   });
 
@@ -53,5 +53,10 @@ describe('buildPagePerformance', () => {
       performance: { ...BASE.performance, paint: { firstPaintMs: null, firstContentfulPaintMs: null } },
     });
     expect(evidence.metrics).toBeNull();
+  });
+  it('passes measured LCP and CLS through as browser observations', () => {
+    const evidence = buildPagePerformance({ ...BASE, performance: { ...BASE.performance, lcpMs: 1800, cls: 0.04 } });
+    expect(evidence.metrics?.lcpMs).toBe(1800);
+    expect(evidence.metrics?.cls).toBe(0.04);
   });
 });

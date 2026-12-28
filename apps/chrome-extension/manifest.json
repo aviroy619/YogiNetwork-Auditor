@@ -1,10 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "Local Business Auditor",
+  "name": "Local Business Auditor by Yogi Network",
   "version": "0.1.0",
   "description": "Find website issues that could be costing local businesses customers. Read-only; nothing is changed on the page.",
   "minimum_chrome_version": "120",
-  "permissions": ["activeTab", "scripting"],
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://api.yoginetwork.in/*"],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" },
   "background": {
     "service_worker": "background/service-worker.js",
     "type": "module"

@@ -1,4 +1,5 @@
 import type { AuditReport } from '@yoginetwork/contracts';
+import type { SchemaEntity, SchemaSyntaxError } from '@yoginetwork/rules-schema';
 
 /** Message type sent from the popup to the service worker. */
 export const RUN_AUDIT_MESSAGE = 'run-audit';
@@ -8,8 +9,13 @@ export interface RunAuditRequest {
   tabId: number;
 }
 
+export interface PageDiscovery {
+  business: { names: string[]; addresses: string[]; phones: string[]; emails: string[]; hours: string[]; maps: string[]; social: string[]; };
+  schema: { types: string[]; entities: readonly SchemaEntity[]; syntaxErrors: readonly SchemaSyntaxError[]; jsonLdParseErrors: number; microdataScopes: number; rdfaScopes: number; };
+}
+
 export type AuditResponse =
-  | { ok: true; report: AuditReport; localBusinessApplicable: boolean }
+  | { ok: true; report: AuditReport; localBusinessApplicable: boolean; discovery?: PageDiscovery }
   | { ok: false; error: string };
 
 export function isRunAuditRequest(value: unknown): value is RunAuditRequest {

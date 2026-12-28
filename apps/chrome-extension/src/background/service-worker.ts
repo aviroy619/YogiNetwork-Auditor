@@ -30,7 +30,14 @@ async function runAuditForTab(tabId: number): Promise<AuditResponse> {
       },
       axe: axe.results,
     });
-    return { ok: true, report: result.report, localBusinessApplicable: result.localBusinessApplicable };
+    const social = dom.links.filter((link) => {
+      try { return /(^|\.)(facebook|instagram|linkedin|x|twitter|youtube|pinterest|tiktok)\.com$/i.test(new URL(link.resolvedUrl ?? dom.url).hostname); }
+      catch { return false; }
+    }).map((link) => link.resolvedUrl ?? '').filter(Boolean).slice(0, 20);
+    return { ok: true, report: result.report, localBusinessApplicable: result.localBusinessApplicable, discovery: {
+      business: { names: [...dom.business.names], addresses: [...dom.business.addresses], phones: [...dom.business.phones], emails: [...dom.business.emails], hours: [...dom.business.hoursRaw], maps: [...dom.business.mapsLinks], social },
+      schema: { types: [...dom.structuredData.types], entities: result.schemaEntities.slice(0, 50), syntaxErrors: result.schemaSyntaxErrors, jsonLdParseErrors: dom.structuredData.jsonLdParseErrors, microdataScopes: dom.structuredData.microdataScopes, rdfaScopes: dom.structuredData.rdfaScopes },
+    } };
   } catch (error) {
     return { ok: false, error: sanitizeErrorMessage(error) };
   }

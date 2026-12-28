@@ -1,126 +1,22 @@
-/* Brand palette from assets/Yogi-Network-Brand-Visual-Direction.html. Fonts are system fonts:
-   extension pages cannot load remote fonts, and the guide's own offline preview uses system fonts. */
-:root {
-  --blue: #1a5aaf;
-  --blue-hover: #154a91;
-  --ink: #101828;
-  --cloud: #f7f9fc;
-  --soft-blue: #eaf2fc;
-  --navy: #0c2548;
-  --muted: #536477;
-  --line: #d9e3ef;
-}
-
-body {
-  font-family: Arial, Helvetica, sans-serif;
-  margin: 0;
-  width: 360px;
-  color: var(--ink);
-  background: var(--cloud);
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-
-.brand img {
-  display: block;
-  border-radius: 0;
-}
-
-.byline {
-  font-size: 12px;
-  color: var(--muted);
-  margin: 0;
-}
-
-main {
-  padding: 16px;
-}
-
-h1 {
-  font-size: 17px;
-  letter-spacing: -0.02em;
-  color: var(--navy);
-  margin: 0;
-}
-
-.note {
-  font-size: 12px;
-  color: #555;
-  margin: 0 0 12px;
-}
-
-button {
-  font: inherit;
-  font-weight: 700;
-  padding: 10px 18px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--blue);
-  color: #ffffff;
-  cursor: pointer;
-}
-
-button:hover:not(:disabled) {
-  background: var(--blue-hover);
-}
-
-button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-#summary ul {
-  padding-left: 18px;
-  font-size: 13px;
-}
-
-#summary .disclaimer {
-  font-size: 11px;
-  color: #555;
-}
-
-#summary .findings {
-  max-height: 320px;
-  overflow-y: auto;
-  padding-left: 18px;
-}
-
-#summary .findings li {
-  margin-bottom: 8px;
-}
-
-#summary .meta {
-  font-size: 11px;
-  color: #444;
-  word-break: break-all;
-}
-
-#summary .impact {
-  font-size: 12px;
-  color: #7a2e00;
-  margin-top: 2px;
-}
-
-.tagline {
-  font-size: 12px;
-  color: #333;
-  margin: 0 0 4px;
-}
-
-#summary .recommendation {
-  font-size: 11px;
-  color: #0b5b2e;
-  margin-top: 2px;
-}
-
-#exports a {
-  color: var(--blue);
-  display: inline-block;
-  margin: 8px 8px 0 0;
-  font-size: 13px;
-}
+@import "tailwindcss";
+:root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #16243b; background: #f8fafc; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { width: 480px; min-width: 480px; min-height: 0; height: auto; margin: 0; overflow-x: hidden; }
+button, select { font: inherit; } button { cursor: pointer; }
+.app { display: flex; flex-direction: column; width: 480px; min-width: 0; padding: 16px; overflow: hidden; }
+.app.has-results { height: 580px; max-height: 580px; }
+.results-scroll { flex: 1 1 auto; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.brand, .toolbar, .status { flex: 0 0 auto; min-width: 0; }
+.brand { display: flex; gap: 10px; align-items: center; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; }.brand img { width: 32px; height: 32px; }
+h1 { margin: 0; font-size: 16px; line-height: 1.2; letter-spacing: -.02em; } h1 span { display: block; font-size: 11px; font-weight: 500; color: #64748b; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }.toolbar button { display: inline-flex; gap: 6px; align-items: center; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px; background: white; font-size: 12px; }.toolbar .primary { color: white; background: #1a5aaf; border-color: #1a5aaf; font-size: 13px; font-weight: 650; }.toolbar button:disabled { opacity: .6; cursor: wait; }.exports { display: flex; gap: 5px; }
+.status { min-height: 18px; color: #475569; font-size: 12px; margin: 10px 0; }.totals { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 14px; font-size: 11px; }.totals strong { margin-right: 5px; font-size: 12px; }.total { background: #eef2f7; padding: 3px 6px; border-radius: 5px; }.total.critical,.total.high { color: #b91c1c; }.total.medium { color: #9a6700; }.total.low { color: #21618b; }
+.nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }.nav button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 38px; padding: 6px 3px; border: 1px solid #dbe3ed; border-radius: 7px; color: #45556d; background: white; font-size: 11px; }.nav button[data-state=active] { background: #eaf2fc; border-color: #1a5aaf; color: #174e97; font-weight: 700; }
+.filter { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 11px; }.filter select { border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px; background: white; }.empty,.muted { font-size: 12px; color: #64748b; }
+.finding-list { display: grid; gap: 7px; }.finding { border: 1px solid #e2e8f0; border-radius: 7px; background: white; }.finding h3 { margin: 0; }.finding-trigger { display: flex; width: 100%; align-items: center; text-align: left; gap: 8px; padding: 10px; border: 0; background: transparent; color: inherit; font-size: 12px; }.finding-name { flex: 1; font-weight: 650; }.finding-name small { display: block; font-size: 10px; color: #64748b; font-weight: 400; margin-top: 3px; }.severity-dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }.severity-dot.critical,.severity-dot.high { background: #dc2626; }.severity-dot.medium { background: #d97706; }.severity-dot.low { background: #0284c7; }.finding-trigger[data-state=open] svg:last-child { transform: rotate(180deg); }.finding-content { padding: 0 11px 10px 27px; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }.instance + .instance { border-top: 1px solid #e2e8f0; }.instance p { margin: 7px 0; }.evidence { color: #475569; }.recommendation { color: #166534; }
+.psi-controls { padding: 10px; border: 1px solid #dbe3ed; background: #fff; border-radius: 8px; margin-bottom: 12px; }.psi-controls div { display: flex; gap: 8px; }.psi-controls select,.psi-controls button { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 5px; background: white; font-size: 12px; }.psi-controls button { background: #1a5aaf; color: white; border-color: #1a5aaf; }.psi-controls p { color: #64748b; margin: 6px 0 0; font-size: 11px; }.score-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 14px; }.score { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; background: white; border: 1px solid #cbd5e1; border-radius: 7px; text-align: center; }.score strong { font-size: 19px; }.score span { font-size: 10px; text-transform: capitalize; }.score.good { color: #15803d; border-color: #86efac; }.score.average { color: #a16207; border-color: #fcd34d; }.score.poor { color: #b91c1c; border-color: #fca5a5; }.score.unknown { color: #64748b; }.lighthouse { border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 10px; }.lighthouse h2,.local-heading { font-size: 13px; margin: 12px 0 8px; text-transform: capitalize; }.lighthouse h3 { font-size: 12px; margin: 12px 0 6px; }.lighthouse .score { max-width: 90px; }.metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }.metrics div { padding: 6px; background: #f1f5f9; display: flex; justify-content: space-between; font-size: 11px; }.psi-finding { background: #fff; border: 1px solid #e2e8f0; border-radius: 5px; margin: 5px 0; padding: 7px; font-size: 11px; }.psi-finding summary { cursor: pointer; }.psi-finding summary span { float: right; }.psi-finding p { overflow-wrap: anywhere; }
+.discovery { margin: 10px 0 14px; padding: 10px; border: 1px solid #dbe3ed; border-radius: 7px; background: white; font-size: 11px; }.discovery h2 { margin: 0 0 8px; font-size: 13px; }.discovery div { display: grid; grid-template-columns: 110px 1fr; padding: 4px 0; border-bottom: 1px solid #f1f5f9; overflow-wrap: anywhere; }.discovery div:last-child { border: 0; }.discovery span { color: #475569; }.schema-entity { margin: 6px 0; }.schema-entity pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow-y: auto; background: #f1f5f9; padding: 7px; }
+.nav > button, .score-row > *, .metrics > *, .discovery div > *, .finding-trigger > * { min-width: 0; }
+.finding-name { min-width: 0; overflow-wrap: anywhere; }
+.nav, .score-row, .metrics, .discovery div { max-width: 100%; }
+.schema-entity pre { max-height: none; overflow: visible; }

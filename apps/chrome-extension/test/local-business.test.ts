@@ -23,7 +23,7 @@ describe('businessImpactFor', () => {
 });
 
 describe('local business checks on a page', () => {
-  it('reports local-SEO findings for a page with no business details', async () => {
+  it('does not invent local-SEO defects on a page with no business details', async () => {
     const capture: PageCapture = {
       url: 'https://example.test/',
       viewport: { name: 'desktop', width: 1366, height: 768 },
@@ -38,6 +38,6 @@ describe('local business checks on a page', () => {
     const report = await runPageAudit({ capture, axe: null });
     const localFindings = report.findings.filter((finding) => finding.ruleId.startsWith('local-seo.'));
 
-    expect(localFindings.length).toBeGreaterThan(0);
+    expect(localFindings).toHaveLength(0);
   });
 });

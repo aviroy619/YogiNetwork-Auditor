@@ -2,12 +2,13 @@ import { AuditEngine } from '@yoginetwork/core';
 import type { AuditReport } from '@yoginetwork/contracts';
 import { collectHtmlEvidence } from '@yoginetwork/collector-html';
 import { createAccessibilityEngine, type AxeResultsEvidence } from '@yoginetwork/rules-accessibility';
-import { createLocalSeoEngine, type LocalSeoPage } from '@yoginetwork/rules-local-seo';
+import { createLocalSeoEngine, extractLocalBusinessNodes, type LocalSeoPage } from '@yoginetwork/rules-local-seo';
 import { createPerformanceEngine } from '@yoginetwork/rules-performance';
-import { createSchemaEngine } from '@yoginetwork/rules-schema';
+import { createSchemaEngine, type SchemaEntity, type SchemaSyntaxError } from '@yoginetwork/rules-schema';
 import { createTechnicalSeoEngine } from '@yoginetwork/rules-technical-seo';
 import { createTrackingEngine } from '@yoginetwork/rules-tracking';
 import { buildPagePerformance, createRenderedPageReport, type PageCapture } from './page-capture.js';
+import { invalidEmailLinkRule } from './email-link-rule.js';
 
 export interface PageAuditInput {
   capture: PageCapture;
@@ -22,14 +23,29 @@ export interface PageAuditInput {
  */
 function createPageEngine(): AuditEngine {
   const engine = new AuditEngine();
+  // These rules assume a site-wide crawl or a mandatory business profile. Neither
+  // assumption is valid for an arbitrary active tab. Keep the shared rules intact.
+  const sitewideLocalRules = new Set([
+    'local-seo.missing-business-name',
+    'local-seo.missing-business-address',
+    'local-seo.missing-business-phone',
+    'local-seo.missing-contact-page',
+    'local-seo.missing-localbusiness-schema',
+    'local-seo.incomplete-localbusiness-schema',
+    'local-seo.missing-opening-hours',
+    'local-seo.missing-maps-link',
+    'local-seo.missing-trust-signals',
+    'local-seo.missing-location-terms',
+  ]);
   const factories = [
-    createLocalSeoEngine,
     createTechnicalSeoEngine,
     createSchemaEngine,
     createTrackingEngine,
     createPerformanceEngine,
     createAccessibilityEngine,
   ];
+  engine.registerAll(createLocalSeoEngine().registry.list().filter((rule) => !sitewideLocalRules.has(rule.id)));
+  engine.register(invalidEmailLinkRule);
   for (const factory of factories) {
     engine.registerAll(factory().registry.list());
   }
@@ -44,12 +60,16 @@ export interface PageAuditResult {
   report: AuditReport;
   /** True when the page shows a business name, address or phone, so local-business checks had data to judge. */
   localBusinessApplicable: boolean;
+  schemaEntities: readonly SchemaEntity[];
+  schemaSyntaxErrors: readonly SchemaSyntaxError[];
 }
 
 function hasBusinessDetails(page: LocalSeoPage): boolean {
   const name = page.businessName?.trim() ?? '';
   const phones = page.phones ?? [];
-  return name !== '' || phones.length > 0 || (page.address !== undefined && page.address !== null);
+  const address = page.address !== undefined && page.address !== null;
+  return extractLocalBusinessNodes(page.jsonLd ?? []).length > 0 ||
+    (name !== '' && (phones.length > 0 || address)) || (address && phones.length > 0);
 }
 
 /** Runs the page-scoped rules and reports whether local-business checks applied to this page. */
@@ -65,6 +85,8 @@ export async function runPageAuditDetailed(input: PageAuditInput): Promise<PageA
   return {
     report,
     localBusinessApplicable: html.localSeo.pages.some(hasBusinessDetails),
+    schemaEntities: html.schema.pages[0]?.entities ?? [],
+    schemaSyntaxErrors: html.schema.pages[0]?.syntaxErrors ?? [],
   };
 }
 

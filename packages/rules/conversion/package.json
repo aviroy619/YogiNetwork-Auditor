@@ -1,0 +1,34 @@
+{
+  "name": "@yoginetwork/rules-conversion",
+  "version": "0.1.0",
+  "description": "Conversion audit rules: CTAs, forms, mobile usability, trust and pricing signals.",
+  "license": "ISC",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@yoginetwork/contracts": "workspace:*",
+    "@yoginetwork/core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

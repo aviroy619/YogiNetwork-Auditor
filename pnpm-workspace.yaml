@@ -1,0 +1,7 @@
+packages:
+  - "packages/*"
+  - "packages/rules/*"
+  - "packages/collectors/*"
+  - "apps/*"
+allowBuilds:
+  esbuild: true

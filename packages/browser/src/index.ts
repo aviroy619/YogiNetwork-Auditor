@@ -1,0 +1,11 @@
+export { runBrowserAudit, DEFAULT_VIEWPORTS } from './adapter.js';
+export type { AxePageRunner, BrowserAuditDependencies } from './adapter.js';
+export { selectBrowserAuditTargets } from './select.js';
+export type { TargetSelectionOptions } from './select.js';
+export { DestinationGate, isHttpUrl, isLocalResourceUrl } from './safety.js';
+export type { DestinationDecision, DestinationGateOptions } from './safety.js';
+export { BrowserNetworkRecorder, providerFromUrl, networkResourceType } from './network.js';
+export type { NetworkRequestInput } from './network.js';
+export { redactNetworkUrl, sanitizeHeaders, sanitizeError } from './redact.js';
+export { buildRenderedHtmlEvidence, createRenderedReport, mergePageAudit } from './merge.js';
+export * from './types.js';

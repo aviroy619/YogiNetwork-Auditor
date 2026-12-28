@@ -1,0 +1,32 @@
+{
+  "name": "yoginetwork-auditor",
+  "version": "0.1.0",
+  "description": "Free, evidence-based website auditing ecosystem. Shared audit engine, rules and data contracts.",
+  "private": true,
+  "license": "ISC",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "typecheck": "pnpm run build && pnpm -r typecheck",
+    "test": "pnpm run build && pnpm -r test",
+    "test:core": "pnpm run build && pnpm --filter @yoginetwork/core run test"
+  },
+  "keywords": [
+    "audit",
+    "seo",
+    "accessibility",
+    "performance",
+    "website-audit"
+  ],
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

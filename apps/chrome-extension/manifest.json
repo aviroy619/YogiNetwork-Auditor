@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Local Business Auditor",
+  "version": "0.1.0",
+  "description": "Find website issues that could be costing local businesses customers. Read-only; nothing is changed on the page.",
+  "minimum_chrome_version": "120",
+  "permissions": ["activeTab", "scripting"],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "icons": {
+    "16": "icons/icon.png",
+    "48": "icons/icon.png",
+    "128": "icons/icon.png"
+  },
+  "action": {
+    "default_title": "Local Business Auditor",
+    "default_popup": "popup/popup.html",
+    "default_icon": "icons/icon.png"
+  }
+}

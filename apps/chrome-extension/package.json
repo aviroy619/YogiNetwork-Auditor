@@ -1,0 +1,36 @@
+{
+  "name": "@yoginetwork/chrome-extension",
+  "version": "0.1.0",
+  "description": "Manifest V3 Chrome extension: read-only accessibility audit of the active tab.",
+  "license": "ISC",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "typecheck:test": "tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@yoginetwork/axe": "workspace:*",
+    "@yoginetwork/browser-dom": "workspace:*",
+    "@yoginetwork/collector-html": "workspace:*",
+    "@yoginetwork/contracts": "workspace:*",
+    "@yoginetwork/crawler": "workspace:*",
+    "@yoginetwork/core": "workspace:*",
+    "@yoginetwork/reporting": "workspace:*",
+    "@yoginetwork/rules-accessibility": "workspace:*",
+    "@yoginetwork/rules-local-seo": "workspace:*",
+    "@yoginetwork/rules-performance": "workspace:*",
+    "@yoginetwork/rules-schema": "workspace:*",
+    "@yoginetwork/rules-technical-seo": "workspace:*",
+    "@yoginetwork/rules-tracking": "workspace:*",
+    "axe-core": "^4.10.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.268",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

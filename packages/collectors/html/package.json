@@ -1,0 +1,42 @@
+{
+  "name": "@yoginetwork/collector-html",
+  "version": "0.1.0",
+  "description": "Static HTML evidence collector: converts crawler results into normalized evidence for the audit rules using Cheerio.",
+  "license": "ISC",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@yoginetwork/contracts": "workspace:*",
+    "@yoginetwork/crawler": "workspace:*",
+    "@yoginetwork/rules-conversion": "workspace:*",
+    "@yoginetwork/rules-local-seo": "workspace:*",
+    "@yoginetwork/rules-performance": "workspace:*",
+    "@yoginetwork/rules-schema": "workspace:*",
+    "@yoginetwork/rules-technical-seo": "workspace:*",
+    "@yoginetwork/rules-tracking": "workspace:*",
+    "cheerio": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

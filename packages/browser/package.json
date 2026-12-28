@@ -1,0 +1,45 @@
+{
+  "name": "@yoginetwork/browser",
+  "version": "0.1.0",
+  "description": "Playwright Chromium adapter for running deep browser audits locally with isolated contexts and safe defaults.",
+  "license": "ISC",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:integration": "vitest run test/browser-integration.test.ts"
+  },
+  "dependencies": {
+    "@yoginetwork/axe": "workspace:*",
+    "@yoginetwork/browser-dom": "workspace:*",
+    "@yoginetwork/lighthouse": "workspace:*",
+    "@yoginetwork/collector-html": "workspace:*",
+    "@yoginetwork/contracts": "workspace:*",
+    "@yoginetwork/crawler": "workspace:*",
+    "@yoginetwork/rules-conversion": "workspace:*",
+    "@yoginetwork/rules-local-seo": "workspace:*",
+    "@yoginetwork/rules-performance": "workspace:*",
+    "@yoginetwork/rules-schema": "workspace:*",
+    "@yoginetwork/rules-technical-seo": "workspace:*",
+    "@yoginetwork/rules-tracking": "workspace:*",
+    "playwright": "^1.50.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

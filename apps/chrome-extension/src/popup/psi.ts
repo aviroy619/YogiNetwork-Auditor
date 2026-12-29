@@ -39,9 +39,3 @@ export async function runPageSpeed(url: string, strategy: Strategy): Promise<Lig
   return payload as LighthouseResult;
 }
 
-export async function remainingQuota(): Promise<number> {
-  const response = await fetch(`${endpoint}/v1/quota`, { headers: { 'x-installation-id': await installationId() } });
-  if (!response.ok) throw new Error('Quota unavailable.');
-  const payload = await response.json() as { remaining: number };
-  return payload.remaining;
-}

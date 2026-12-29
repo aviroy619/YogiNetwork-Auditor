@@ -10,8 +10,8 @@ The Dockerfile uses the repository's pinned pnpm version and frozen lockfile, bu
 
 The existing public Caddy Swarm service `YN_STACK_rl-caddy` connects to `internal-caddy:80` over `proxy-overlay`. The existing `internal-caddy` container connects to both `proxy-overlay` and `dofollo-net`, so its new `http://api.yoginetwork.in` route can proxy to `yoginetwork-psi-api:8080`. Merge the examples into the existing files:
 
-- Public: `/opt/websites/YogiNetwork-Auditor/caddy/Caddyfile` — see `caddy-public.conf.example`.
-- Internal: `/opt/websites/YogiNetwork-Auditor/caddy-internal/Caddyfile` — see `caddy-internal.conf.example`.
+- Public: `/opt/stacks/rabbitloader-saas/caddy/Caddyfile` — see `caddy-public.conf.example`.
+- Internal: `/opt/stacks/internal-caddy/caddy/Caddyfile` — see `caddy-internal.conf.example`.
 
 The public site block deliberately has no `tls` directive. Confirm that this public Caddy instance can obtain and renew an automatic certificate for `api.yoginetwork.in` before applying the route. Do not reuse a certificate or secret for another domain. Both proxy read timeouts are 140 seconds, above the 120-second PSI timeout.
 

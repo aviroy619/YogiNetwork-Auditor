@@ -37,7 +37,7 @@ function logGoogleFailure(error: unknown, strategy: Strategy, target: string, ke
   const hostname = new URL(target).hostname;
   const message = (error instanceof Error ? error.message : String(error)).replaceAll(key, '[redacted]').slice(0, 200);
   const status = error instanceof Error && error.message.startsWith('Google PageSpeed returned HTTP ')
-    ? error.message.replace('Google PageSpeed returned ', '').replace('.', '')
+    ? (error.message.match(/^Google PageSpeed returned (HTTP \d+)/)?.[1] ?? 'HTTP error')
     : error instanceof Error ? error.name : 'Error';
   console.error(`${status} strategy=${strategy} hostname=${hostname} message=${message}`);
 }
@@ -72,7 +72,17 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       endpoint.searchParams.set('url', url); endpoint.searchParams.set('strategy', strategy); endpoint.searchParams.set('key', apiKey);
       for (const category of ['PERFORMANCE', 'ACCESSIBILITY', 'SEO', 'BEST_PRACTICES']) endpoint.searchParams.append('category', category);
       const upstream = await fetch(endpoint, { signal: AbortSignal.timeout(timeout) });
-      if (!upstream.ok) throw new Error(`Google PageSpeed returned HTTP ${upstream.status}.`);
+      if (!upstream.ok) {
+        let message = '';
+        try {
+          const payload: unknown = await upstream.json();
+          if (payload && typeof payload === 'object' && 'error' in payload) {
+            const error = payload.error;
+            if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') message = ` ${error.message}`;
+          }
+        } catch { /* Keep the HTTP status when Google did not return JSON. */ }
+        throw new Error(`Google PageSpeed returned HTTP ${upstream.status}.${message}`);
+      }
       return normalizePsi(await upstream.json(), url, strategy);
     } });
     send(res, 200, result);

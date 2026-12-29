@@ -12,7 +12,7 @@ import { highlightInPage } from '../audit/highlight.js';
 import {
   RUN_AUDIT_MESSAGE, isAuditResponse, isAuditableUrl, sanitizeErrorMessage, type LabLoad, type PageDiscovery,
 } from '../shared/messages.js';
-import { remainingQuota, runPageSpeed, type LighthouseCategory, type LighthouseResult, type Strategy } from './psi.js';
+import { runPageSpeed, type LighthouseCategory, type LighthouseResult, type Strategy } from './psi.js';
 import { Icon, type IconName } from './icons.js';
 
 export const TOTAL_CHECKS = 146;
@@ -88,9 +88,7 @@ function usePageSpeed(url: string | null): PageSpeedState {
   useEffect(() => {
     if (url === null) return undefined;
     if (forUrl.current !== url) { forUrl.current = url; setResults({ mobile: null, desktop: null }); setErrors({ mobile: '', desktop: '' }); setStatuses({ mobile: 'No test run yet.', desktop: 'No test run yet.' }); }
-    let live = true;
-    remainingQuota().then((value) => { if (live) setCredits(value); }).catch(() => undefined);
-    return () => { live = false; };
+    return undefined;
   }, [url]);
   function run(): void {
     if (url === null || busy) return;
@@ -560,16 +558,29 @@ export function formatGoogleMetric(value: number | null, cls = false): string {
 }
 
 const plainFindingText = (value: string): string => value.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+export function lighthouseMetricRows(result: LighthouseResult | null): readonly [string, number | null, boolean][] {
+  return [
+    ['LCP', result?.metrics['lcpMs'] ?? null, false], ['CLS', result?.metrics['cls'] ?? null, true],
+    ['TBT', result?.metrics['tbtMs'] ?? null, false], ['FCP', result?.metrics['fcpMs'] ?? null, false],
+    ['Speed Index', result?.metrics['speedIndexMs'] ?? null, false], ['Server response', result?.metrics['ttfbMs'] ?? null, false],
+  ];
+}
 export function orderFindings(findings: readonly LighthouseResult['findings'][number][]): LighthouseResult['findings'] {
   return [...findings].sort((a, b) => (b.savingsMs ?? 0) - (a.savingsMs ?? 0) || (a.score ?? 101) - (b.score ?? 101));
 }
 
-function FindingsCard({ result }: { result: LighthouseResult | null }): React.JSX.Element {
+export function FindingsCard({ result }: { result: LighthouseResult | null }): React.JSX.Element {
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { setAll(false); setOpen(null); }, [result]);
+  if (!result) return <></>;
   const findings = orderFindings(result?.findings ?? []);
   const shown = all ? findings : findings.slice(0, 5);
-  return <section className="card"><h2 className="card-title">What Google found</h2>{shown.length === 0 ? <p className="empty">No findings.</p> : <ul className="issue-list">{shown.map((finding) => <li key={finding.id} className="issue-row"><button type="button" className="section-row" onClick={() => setOpen(open === finding.id ? null : finding.id)}><span className="issue-title">{finding.title}</span><span>{finding.displayValue ?? 'Not available'}</span>{finding.savingsMs !== null && finding.savingsMs > 0 && <span>saves ~{formatGoogleMetric(finding.savingsMs)}</span>}</button>{open === finding.id && <p className="info-line">{plainFindingText(finding.description)}</p>}</li>)}</ul>}{!all && findings.length > 5 && <button type="button" className="link-btn" onClick={() => setAll(true)}>Show all {findings.length}</button>}</section>;
+  return <section className="card"><h2 className="card-title">What Google found</h2>{shown.length === 0 ? <p className="empty">No findings.</p> : <ul className="issue-list">{shown.map((finding) => {
+    const expanded = open === finding.id;
+    const panelId = `psi-finding-${finding.id}`;
+    return <li key={finding.id} className="issue"><button type="button" className="issue-row" aria-expanded={expanded} aria-controls={panelId} onClick={() => setOpen(expanded ? null : finding.id)}><span className="issue-title">{finding.title}</span>{finding.displayValue !== null && <span>{finding.displayValue}</span>}{finding.savingsMs !== null && finding.savingsMs > 0 && <span>saves ~{formatGoogleMetric(finding.savingsMs)}</span>}<Icon name="chevron-down" size={16} className="chevron" /></button>{expanded && <div id={panelId} className="issue-detail"><p>{plainFindingText(finding.description)}</p></div>}</li>;
+  })}</ul>}{!all && findings.length > 5 && <button type="button" className="link-btn" onClick={() => setAll(true)}>Show all {findings.length}</button>}</section>;
 }
 
 function PageSpeedScreen({ lab, psi, onBack }: { lab: LabLoad | null; psi: PageSpeedState; onBack: () => void }): React.JSX.Element {
@@ -610,11 +621,7 @@ function PageSpeedScreen({ lab, psi, onBack }: { lab: LabLoad | null; psi: PageS
       <section className="card">
         <h2 className="card-title">Google Lighthouse metrics · {psi.strategy === 'mobile' ? 'Mobile' : 'Desktop'}</h2>
         <dl className="kv lab">
-          {([
-            ['LCP', result?.metrics['lcpMs'] ?? null, false], ['CLS', result?.metrics['cls'] ?? null, true],
-            ['TBT', result?.metrics['tbtMs'] ?? null, false], ['FCP', result?.metrics['fcpMs'] ?? null, false],
-            ['Speed Index', result?.metrics['speedIndexMs'] ?? null, false], ['Server response', result?.metrics['serverResponseMs'] ?? null, false],
-          ] as const).map(([label, value, cls]) => <div key={label} className="kv-row"><dt>{label}</dt><dd>{formatGoogleMetric(value, cls)}</dd></div>)}
+          {lighthouseMetricRows(result).map(([label, value, cls]) => <div key={label} className="kv-row"><dt>{label}</dt><dd>{formatGoogleMetric(value, cls)}</dd></div>)}
           {result?.fieldInpMs !== null && result?.fieldInpMs !== undefined && <div className="kv-row"><dt>INP · real-user data</dt><dd>{formatGoogleMetric(result.fieldInpMs)}</dd></div>}
         </dl>
       </section>

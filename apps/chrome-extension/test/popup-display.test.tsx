@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AREAS, ScoreRing, formatGoogleMetric, orderFindings, scoreTone, selectStrategyResult } from '../src/popup/popup.js';
+import { AREAS, FindingsCard, ScoreRing, formatGoogleMetric, lighthouseMetricRows, orderFindings, scoreTone, selectStrategyResult } from '../src/popup/popup.js';
 import { preparePageSpeedUrl, QUERY_URL_ERROR } from '../src/popup/psi.js';
 import { Icon } from '../src/popup/icons.js';
 
@@ -37,6 +37,10 @@ describe('popup display', () => {
     expect(formatGoogleMetric(340)).toBe('340 ms');
     expect(formatGoogleMetric(0.126, true)).toBe('0.13');
     expect(formatGoogleMetric(null)).toBe('Not available');
+    expect(lighthouseMetricRows({ metrics: { ttfbMs: 850 } } as never).find((row) => row[0] === 'Server response')?.[1]).toBe(850);
+  });
+  it('does not render the findings card without a result', () => {
+    expect(renderToStaticMarkup(<FindingsCard result={null} />)).toBe('');
   });
   it('keeps mobile and desktop results separate', () => {
     const mobile = { strategy: 'mobile' } as never;

@@ -205,7 +205,7 @@ function StartScreen({ host, error, last, onAudit, onOpenLast }: { host: string;
         <h2 className="card-title">{TOTAL_CHECKS} checks in {AREAS.length} areas</h2>
         <AreaList />
       </section>
-      <p className="footer">Read-only. The auditor never modifies the website.</p>
+      <p className="footer">Read-only. The auditor never modifies the website. <a href="https://yoginetwork.in/?utm_source=chrome-extension&amp;utm_medium=referral&amp;utm_campaign=local-business-auditor" target="_blank" rel="noopener">Free tool by Yogi Network</a> · <a href="https://yoginetwork.in/local-business-auditor/privacy" target="_blank" rel="noopener">Privacy</a></p>
     </>
   );
 }
@@ -524,7 +524,7 @@ function ResultsScreen({ audit, psi, onPageSpeed, onHighlight, notice }: { audit
       </section>
       {audit.discovery && <DetectedCard discovery={audit.discovery} />}
       <PassedSection report={report} />
-      <p className="footer small">{report.summary.rulesRegistered || TOTAL_CHECKS} checks · read-only, never changes your site</p>
+      <p className="footer small">{report.summary.rulesRegistered || TOTAL_CHECKS} checks · read-only, never changes your site · <a href="https://yoginetwork.in/?utm_source=chrome-extension&amp;utm_medium=referral&amp;utm_campaign=local-business-auditor" target="_blank" rel="noopener">Free tool by Yogi Network</a> · <a href="https://yoginetwork.in/local-business-auditor/privacy" target="_blank" rel="noopener">Privacy</a></p>
     </>
   );
 }

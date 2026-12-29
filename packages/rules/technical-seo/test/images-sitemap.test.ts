@@ -19,6 +19,15 @@ describe('technical-seo.missing-image-alt', () => {
 
     const empty = await findingsFor(missingImageAltRule, pageOnly({ images: [{ src: '/a.jpg', alt: '' }] }));
     expect(empty).toHaveLength(1);
+    expect(empty[0]).toMatchObject({ severity: 'low', classification: 'heuristic', confidence: 'low', title: 'Image has an empty alt attribute' });
+    expect(empty[0]?.description).toContain('marks the image as decorative');
+    expect(empty[0]?.recommendation).toContain('If the image carries information');
+    expect(empty[0]?.recommendation).not.toContain('role="presentation"');
+  });
+
+  it('keeps a missing alt attribute as a medium confirmed finding', async () => {
+    const findings = await findingsFor(missingImageAltRule, pageOnly({ images: [{ src: '/a.jpg', alt: null }] }));
+    expect(findings[0]).toMatchObject({ severity: 'medium', classification: 'confirmed', confidence: 'high', title: 'Image has no alt attribute' });
   });
 
   it('respects decorative images and uncollected alt state', async () => {

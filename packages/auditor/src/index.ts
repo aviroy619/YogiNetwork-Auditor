@@ -109,8 +109,14 @@ export async function auditSite(url: string, options: AuditOptions = {}): Promis
 
   const failedPages = crawl.pages.filter((page) => !isSuccessful(page.status)).length;
   const limitations: string[] = [];
-  if (crawl.status === 'partial' || failedPages > 0) {
-    limitations.push(`Crawl was partial: ${crawl.pages.length - failedPages} of ${crawl.pages.length} pages succeeded.`);
+  if (crawl.coverage.maxPagesReached) {
+    limitations.push(`Stopped at the ${maxPages}-page limit. More pages were found. Raise --max-pages to audit them.`);
+  }
+  if (failedPages > 0) {
+    limitations.push(`${failedPages} of ${crawl.pages.length} pages could not be fetched.`);
+  }
+  if (crawl.status === 'partial' && !crawl.coverage.maxPagesReached && crawl.completionReasons.length > 0) {
+    limitations.push(...crawl.completionReasons);
   }
   if (!options.browser) {
     limitations.push('Accessibility and measured performance were not checked. Use --browser.');

@@ -55,16 +55,39 @@ function textReport(result: AuditResult, url: string): string {
   const findings = [...result.report.findings].sort((left, right) => (severityRank[right.severity] ?? 0) - (severityRank[left.severity] ?? 0));
   const groups = new Map<string, typeof findings>();
   for (const finding of findings) {
-    groups.set(finding.ruleId, [...(groups.get(finding.ruleId) ?? []), finding]);
+    const recommendation = withoutManualNote(finding.recommendation ?? '');
+    const key = `${finding.ruleId}|${finding.severity}|${finding.title}|${recommendation}`;
+    groups.set(key, [...(groups.get(key) ?? []), finding]);
   }
-  for (const [rule, entries] of groups) {
+  for (const entries of groups.values()) {
+    const first = entries[0];
+    if (!first) continue;
+    const recommendation = withoutManualNote(first.recommendation ?? '');
+    const rule = first.ruleId;
     lines.push('', rule);
-    for (const finding of entries) {
-      lines.push(`- [${finding.severity}] ${finding.title} — ${finding.location ?? 'page'} — ${finding.recommendation ?? finding.description}`);
+    lines.push(`${first.title}${entries.length > 1 ? ` (x${entries.length})` : ''}`);
+    if (recommendation) lines.push(recommendation);
+    const items = distinctAffectedItems(entries).slice(0, 5);
+    for (const item of items) lines.push(`- ${item}`);
+    if (distinctAffectedItems(entries).length > 5) {
+      lines.push(`+${distinctAffectedItems(entries).length - 5} more`);
     }
   }
-  lines.push('', 'Limitations', ...result.limitations.map((limitation) => `- ${limitation}`));
+  lines.push('', 'Limitations', ...result.limitations.map((limitation) => `- ${limitation}`), '', 'Read-only: this auditor never modifies the website.');
   return lines.join('\n');
+}
+
+function withoutManualNote(recommendation: string): string {
+  return recommendation.replace(/\s*(Manual fix only|Manual change only): this auditor never modifies the website\.?/i, '').trim();
+}
+
+function distinctAffectedItems(findings: AuditResult['report']['findings']): string[] {
+  const items = findings.map((finding) => {
+    const evidence = finding.evidence.find((item) => item.label === 'Image source' || item.label === 'Resource');
+    const selector = finding.evidence.find((item) => item.selector)?.selector;
+    return evidence?.value ?? selector ?? finding.location ?? 'unknown';
+  });
+  return [...new Set(items.filter((item): item is string => typeof item === 'string'))];
 }
 
 function helpText(): string {

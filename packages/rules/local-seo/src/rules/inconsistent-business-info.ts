@@ -52,11 +52,11 @@ function readPhoneList(page: LocalSeoPage): string | null | undefined {
 }
 
 function normalizePhoneList(raw: string): string {
-  return raw
+  const keys = raw
     .split(',')
     .map((entry) => phoneKey(entry))
-    .filter((key): key is string => key !== undefined)
-    .sort()
+    .filter((key): key is string => key !== undefined);
+  return [...new Set(keys)].sort()
     .join('|');
 }
 

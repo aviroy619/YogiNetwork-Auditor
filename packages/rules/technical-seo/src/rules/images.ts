@@ -39,9 +39,15 @@ export const missingImageAltRule: AuditRule = {
         if (image.alt !== null && !isBlank(image.alt)) {
           return;
         }
+        const isEmpty = image.alt !== null;
         findings.push({
-          title: image.alt === null ? 'Image has no alt attribute' : 'Image has an empty alt attribute',
-          description: `An image on ${page.url} (${image.src}) is not marked decorative but has no usable alt text.`,
+          title: isEmpty ? 'Image has an empty alt attribute' : 'Image has no alt attribute',
+          description: isEmpty
+            ? 'An empty alt attribute marks the image as decorative and is correct only if it carries no information.'
+            : `An image on ${page.url} (${image.src}) is not marked decorative but has no usable alt text.`,
+          severity: isEmpty ? 'low' : 'medium',
+          classification: isEmpty ? 'heuristic' : 'confirmed',
+          confidence: isEmpty ? 'low' : 'high',
           key: `${page.url}#image-${index + 1}`,
           location: page.url,
           evidence: [
@@ -49,7 +55,9 @@ export const missingImageAltRule: AuditRule = {
             attributeEvidence('Image source', image.src),
             textEvidence('alt attribute', image.alt === null ? '(missing)' : '(empty)'),
           ],
-          recommendation: `Add descriptive alt text, or mark the image as decorative (alt="" plus role="presentation"). ${MANUAL_NOTE}`,
+          recommendation: isEmpty
+            ? `If the image carries information, add descriptive alt text. If it is decorative, no change is needed. ${MANUAL_NOTE}`
+            : `Add descriptive alt text, or mark the image as decorative (alt="" plus role="presentation"). ${MANUAL_NOTE}`,
         });
       });
     }

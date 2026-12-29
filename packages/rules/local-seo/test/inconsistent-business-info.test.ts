@@ -45,6 +45,13 @@ describe('local-seo.inconsistent-business-phone', () => {
     expect(findings).toEqual([]);
   });
 
+  it('deduplicates differently formatted copies of the same number', async () => {
+    const findings = await evaluate(inconsistentBusinessPhoneRule, makeData({
+      pages: [home, about({ phones: ['+917001557055', '+91 70015 57055'] })],
+    }));
+    expect(findings).toEqual([]);
+  });
+
   it('reports a different number', async () => {
     const findings = await evaluate(inconsistentBusinessPhoneRule, makeData({
       pages: [home, about({ phones: ['+1 415 555 0199'] })],

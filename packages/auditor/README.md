@@ -4,6 +4,8 @@ Read-only website audits for Node.js and the `yogi-audit` command. Learn more at
 
 Install with `npm install @yoginetwork/auditor`. Browser mode additionally needs `npm install -D playwright`.
 
+Use `yogi-audit --help` for all options. `--category` accepts `local-seo`, `technical-seo`, `structured-data`, `performance`, `accessibility`, `analytics`, or `conversion`. Browser mode requires Playwright and Chromium: `npm install -D playwright && npx playwright install chromium`. Browser audits render at most five pages.
+
 Examples:
 
 ```js

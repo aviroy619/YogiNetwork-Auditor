@@ -10,7 +10,7 @@
   "author": "Yogi Network (https://yoginetwork.in)",
   "keywords": ["seo-audit", "website-audit", "local-seo", "technical-seo", "accessibility", "schema", "cli"],
   "type": "module",
-  "bin": { "yogi-audit": "dist/cli.js" },
+  "bin": { "yogi-audit": "dist/bin.js" },
   "types": "dist/index.d.ts",
   "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
   "files": ["dist", "README.md", "LICENSE"],

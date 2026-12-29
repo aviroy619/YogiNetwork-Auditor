@@ -137,6 +137,67 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@22.20.8)(happy-dom@15.11.7)(jiti@2.7.0)(lightningcss@1.33.0)
 
+  packages/auditor:
+    dependencies:
+      axe-core:
+        specifier: ^4.10.0
+        version: 4.14.1
+      cheerio:
+        specifier: ^1.0.0
+        version: 1.2.0
+    devDependencies:
+      '@yoginetwork/axe':
+        specifier: workspace:*
+        version: link:../collectors/axe
+      '@yoginetwork/browser':
+        specifier: workspace:*
+        version: link:../browser
+      '@yoginetwork/collector-html':
+        specifier: workspace:*
+        version: link:../collectors/html
+      '@yoginetwork/core':
+        specifier: workspace:*
+        version: link:../core
+      '@yoginetwork/crawler':
+        specifier: workspace:*
+        version: link:../crawler
+      '@yoginetwork/reporting':
+        specifier: workspace:*
+        version: link:../reporting
+      '@yoginetwork/rules-accessibility':
+        specifier: workspace:*
+        version: link:../rules/accessibility
+      '@yoginetwork/rules-conversion':
+        specifier: workspace:*
+        version: link:../rules/conversion
+      '@yoginetwork/rules-local-seo':
+        specifier: workspace:*
+        version: link:../rules/local-seo
+      '@yoginetwork/rules-performance':
+        specifier: workspace:*
+        version: link:../rules/performance
+      '@yoginetwork/rules-schema':
+        specifier: workspace:*
+        version: link:../rules/schema
+      '@yoginetwork/rules-technical-seo':
+        specifier: workspace:*
+        version: link:../rules/technical-seo
+      '@yoginetwork/rules-tracking':
+        specifier: workspace:*
+        version: link:../rules/tracking
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.12
+      playwright:
+        specifier: ^1.50.0
+        version: 1.66.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.8)(happy-dom@15.11.7)(jiti@2.7.0)(lightningcss@1.33.0)
+
   packages/browser:
     dependencies:
       '@yoginetwork/axe':

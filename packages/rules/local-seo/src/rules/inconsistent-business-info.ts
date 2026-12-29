@@ -49,25 +49,54 @@ function phoneKeys(page: LocalSeoPage): string[] {
 function phoneFindings(data: LocalSeoData): FindingInput[] {
   const findings: FindingInput[] = [];
   for (const group of groupPagesForConsistency(data)) {
-    const counts = new Map<string, number>();
     const pageKeys = group.map((page) => phoneKeys(page));
+    const parent = new Map<string, string>();
+    const find = (key: string): string => {
+      const current = parent.get(key);
+      if (current === undefined) {
+        parent.set(key, key);
+        return key;
+      }
+      if (current === key) return key;
+      const root = find(current);
+      parent.set(key, root);
+      return root;
+    };
+    const union = (left: string, right: string): void => {
+      const leftRoot = find(left);
+      const rightRoot = find(right);
+      if (leftRoot !== rightRoot) parent.set(rightRoot, leftRoot);
+    };
     for (const keys of pageKeys) {
-      for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+      keys.forEach((key) => find(key));
+      for (let index = 1; index < keys.length; index += 1) union(keys[0] as string, keys[index] as string);
     }
-    const common = [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0];
+    const componentPages = new Map<string, Set<number>>();
+    pageKeys.forEach((keys, pageIndex) => {
+      for (const key of keys) {
+        const root = find(key);
+        const pages = componentPages.get(root) ?? new Set<number>();
+        pages.add(pageIndex);
+        componentPages.set(root, pages);
+      }
+    });
+    const ranked = [...componentPages.entries()].sort((left, right) => right[1].size - left[1].size);
+    const businessRoot = ranked[0]?.[0];
+    const tied = ranked.length > 1 && ranked[1]?.[1].size === ranked[0]?.[1].size;
+    const businessNumbers = new Set([...parent.keys()].filter((key) => find(key) === businessRoot));
+    const expected = [...businessNumbers].join(', ');
     for (let index = 0; index < group.length; index += 1) {
       const page = group[index];
       const keys = pageKeys[index] ?? [];
-      const sharesCommonNumber = common !== undefined && keys.includes(common);
-      if (sharesCommonNumber || keys.length === 0 || common === undefined) continue;
+      if (keys.some((key) => businessNumbers.has(key)) || keys.length === 0 || businessRoot === undefined) continue;
       findings.push({
         title: 'Phone number differs across pages',
         description: `The phone number on ${page.url} does not share a number with the numbers used elsewhere on this location.`,
         severity: 'medium',
-        confidence: 'high',
+        confidence: tied ? 'medium' : 'high',
         key: page.url,
         location: page.url,
-        evidence: [referenceEvidence('Page', page.url), textEvidence('Found', page.phones?.join(', ') ?? '')],
+        evidence: [referenceEvidence('Page', page.url), textEvidence('Found', page.phones?.join(', ') ?? ''), textEvidence('Expected (other pages)', expected)],
         recommendation: `Use one consistent phone number on every page of the same location. ${MANUAL_NOTE}`,
       });
     }

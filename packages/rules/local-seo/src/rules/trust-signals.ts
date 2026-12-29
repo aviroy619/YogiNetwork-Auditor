@@ -89,7 +89,9 @@ export const missingTrustSignalsRule: AuditRule = {
     const targetUrl = selectPrimaryPages(pages)[0]?.url ?? context.target.url;
     const finding: FindingInput = {
       title: 'No trust signals found',
-      description: `${targetUrl}: no reviews, testimonials, certifications or social profile links were detected on the audited pages.`,
+      description: data.pages.length > 1
+        ? `None of the ${data.pages.length} audited business pages has reviews, testimonials, certifications or social profile links.`
+        : `${targetUrl}: no reviews, testimonials, certifications or social profile links were detected on the audited pages.`,
       confidence: 'low',
       classification: 'heuristic',
       key: targetUrl,

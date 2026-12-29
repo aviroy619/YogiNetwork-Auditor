@@ -83,10 +83,17 @@ function textReport(result: AuditResult, url: string): string {
   }
   if (result.businessConsistency) {
     const consistency = result.businessConsistency;
-    lines.push('', 'Business details across the site', `Name: ${consistency.name.status} on ${consistency.name.pagesCompared} pages`, `Phone: ${consistency.phone.status} on ${consistency.phone.pagesCompared} pages`, `Address: ${consistency.address.status} on ${consistency.address.pagesCompared} pages`);
+    lines.push('', 'Business details across the site', consistencyLine('Name', consistency.name), consistencyLine('Phone', consistency.phone), consistencyLine('Address', consistency.address));
   }
   lines.push('', 'Limitations', ...result.limitations.map((limitation) => `- ${limitation}`), '', 'Read-only: this auditor never modifies the website.');
   return lines.join('\n');
+}
+
+function consistencyLine(label: string, detail: { status: string; pagesCompared: number }): string {
+  const pageWord = detail.pagesCompared === 1 ? 'page' : 'pages';
+  if (detail.status === 'inconsistent') return `${label}: inconsistent across ${detail.pagesCompared} ${pageWord}`;
+  if (detail.status === 'not enough data') return `${label}: not enough data (found on ${detail.pagesCompared} ${pageWord})`;
+  return `${label}: consistent on ${detail.pagesCompared} ${pageWord}`;
 }
 
 function withoutManualNote(recommendation: string): string {
@@ -180,7 +187,7 @@ export async function runCli(
     const output = parsed.values.format === 'json'
       ? JSON.stringify({ ...JSON.parse(renderJsonReport(result.report)), limitations: result.limitations, pagesAudited: result.pagesAudited, ...(result.businessConsistency ? { businessConsistency: result.businessConsistency } : {}) }, null, 2)
       : parsed.values.format === 'md'
-        ? `${renderMarkdownReport(result.report)}${result.businessConsistency ? `\n\n## Business details across the site\nName: ${result.businessConsistency.name.status} on ${result.businessConsistency.name.pagesCompared} pages\nPhone: ${result.businessConsistency.phone.status} on ${result.businessConsistency.phone.pagesCompared} pages\nAddress: ${result.businessConsistency.address.status} on ${result.businessConsistency.address.pagesCompared} pages` : ''}\n\n## Limitations\n${result.limitations.map((limitation) => `- ${limitation}`).join('\n')}`
+        ? `${renderMarkdownReport(result.report)}${result.businessConsistency ? `\n\n## Business details across the site\n${consistencyLine('Name', result.businessConsistency.name)}\n${consistencyLine('Phone', result.businessConsistency.phone)}\n${consistencyLine('Address', result.businessConsistency.address)}` : ''}\n\n## Limitations\n${result.limitations.map((limitation) => `- ${limitation}`).join('\n')}`
         : textReport(result, url);
     if (parsed.values.output) {
       await writeFile(parsed.values.output, output);

@@ -7,6 +7,15 @@ describe('page types', () => {
     expect(classifyPage({ url: 'https://example.test/contact' })).toBe('business');
     expect(classifyPage({ url: 'https://example.test/blog/post' })).toBe('article');
     expect(classifyPage({ url: 'https://example.test/privacy' })).toBe('other');
+    expect(classifyPage({ url: 'https://example.test/contact-us' })).toBe('business');
+    expect(classifyPage({ url: 'https://example.test/about-us.html' })).toBe('business');
+    expect(classifyPage({ url: 'https://example.test/locations/kolkata' })).toBe('business');
+    expect(classifyPage({ url: 'https://example.test/en/contact' })).toBe('business');
+    expect(classifyPage({ url: 'https://example.test/seo-services-kolkata' })).toBe('business');
+    expect(classifyPage({ url: 'https://example.test/blog/contact-us-tips' })).toBe('article');
+    expect(classifyPage({ url: 'https://example.test/news/new-office' })).toBe('article');
+    expect(classifyPage({ url: 'https://example.test/privacy-policy' })).toBe('other');
+    expect(classifyPage({ url: 'https://example.test/landing', start: true })).toBe('business');
   });
 
   it('lets business paths win and detects article JSON-LD at a root URL', () => {

@@ -21,7 +21,7 @@ export const missingMapsLinkRule: AuditRule = {
     const pagesWithLinks = data.pages.filter(
       (page) => page.links !== undefined && page.links !== null,
     );
-    if (pagesWithLinks.length === 0) {
+    if (pagesWithLinks.length === 0 && data.pages.length === 1) {
       return [];
     }
 
@@ -42,7 +42,9 @@ export const missingMapsLinkRule: AuditRule = {
     const targetUrl = selectPrimaryPages(data.pages)[0]?.url ?? context.target.url;
     const finding: FindingInput = {
       title: 'No maps or directions link found',
-      description: 'A physical address is published, but none of the audited pages link to Google Maps or another directions service.',
+      description: data.pages.length > 1
+        ? `A physical address is published, but none of the ${data.pages.length} audited business pages link to Google Maps or another directions service.`
+        : 'A physical address is published, but none of the audited pages link to Google Maps or another directions service.',
       confidence: 'medium',
       classification: 'heuristic',
       key: targetUrl,

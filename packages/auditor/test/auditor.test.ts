@@ -132,10 +132,10 @@ describe('auditor CLI contract', () => {
     const requests: string[] = [];
     const transport = { request: async (request: { url: string }) => { requests.push(request.url); return { url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }; } };
     await auditSite('https://example.test/', { maxPages: 2, transport, dnsLookup: async () => ['93.184.216.34'] });
-    expect(requests).toContain('https://example.test/about');
+    expect(requests.filter((url) => !url.endsWith('robots.txt') && !url.endsWith('.xml'))).toContain('https://example.test/about');
     requests.length = 0;
     await runCli(['example.test', '--page'], { stdout: { write: () => true }, stderr: { write: () => true }, transport, dnsLookup: async () => ['93.184.216.34'] });
-    expect(requests).toEqual(['https://example.test/']);
+    expect(requests.filter((url) => !url.endsWith('robots.txt') && !url.endsWith('.xml'))).toEqual(['https://example.test/']);
     expect(await runCli(['example.test', '--page', '--site'], { stdout: { write: () => true }, stderr: { write: () => true } })).toBe(2);
   });
 
@@ -145,14 +145,23 @@ describe('auditor CLI contract', () => {
     const requests: string[] = [];
     const transport = { request: async (request: { url: string }) => { requests.push(request.url); return { url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }; } };
     await auditSite('https://example.test/', { maxPages: 5, categories: ['technical-seo'], transport, dnsLookup: async () => ['93.184.216.34'] });
-    expect(requests.slice(0, 2)).toEqual(['https://example.test/', 'https://example.test/contact']);
+    const pages = requests.filter((url) => !/(?:robots\.txt|\.xml)$/.test(url));
+    expect(pages.slice(0, 2)).toEqual(['https://example.test/', 'https://example.test/contact']);
     requests.length = 0;
     await auditSite('https://example.test/', { maxPages: 5, categories: ['local-seo'], transport, dnsLookup: async () => ['93.184.216.34'] });
     expect(requests.some((url) => url.includes('/blog/'))).toBe(false);
   });
 
+  it('fetches a contact-us page when only local SEO is selected', async () => {
+    const body = new TextEncoder().encode('<html><body><a href="/contact-us">Contact</a></body></html>');
+    const requests: string[] = [];
+    const transport = { request: async (request: { url: string }) => { requests.push(request.url); return { url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }; } };
+    await auditSite('https://example.test/', { categories: ['local-seo'], maxPages: 2, transport, dnsLookup: async () => ['93.184.216.216'] });
+    expect(requests).toContain('https://example.test/contact-us');
+  });
+
   it('runs local schema rules and keeps technical findings on article pages', async () => {
-    const body = new TextEncoder().encode('<html><body><img src="/hero.jpg" alt=""></body></html>');
+    const body = new TextEncoder().encode('<html><head><title>Acme Plumbing</title></head><body><h1>Acme Plumbing</h1><p>123 Main Street, Springfield</p><a href="tel:+14155550100">+1 415 555 0100</a><img src="/hero.jpg" alt=""></body></html>');
     const transport = { request: async (request: { url: string }) => ({ url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }) };
     const local = await auditSite('https://example.test/', { site: false, categories: ['local-seo'], transport, dnsLookup: async () => ['93.184.216.34'] });
     expect(local.report.findings.some((finding) => finding.ruleId === 'local-seo.missing-localbusiness-schema')).toBe(true);
@@ -169,12 +178,26 @@ describe('auditor CLI contract', () => {
   });
 
   it('returns all three business consistency statuses', async () => {
-    const body = new TextEncoder().encode('<html><body>Acme</body></html>');
-    const transport = { request: async (request: { url: string }) => ({ url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }) };
-    const one = await auditSite('https://example.test/', { site: false, categories: ['local-seo'], transport, dnsLookup: async () => ['93.184.216.216'] });
-    expect(one.businessConsistency).toBeUndefined();
-    const two = await auditSite('https://example.test/', { categories: ['local-seo'], maxPages: 2, transport, dnsLookup: async () => ['93.184.216.216'] });
-    expect(two.businessConsistency?.name.status).toBeDefined();
-    expect(['consistent', 'inconsistent', 'not enough data']).toContain(two.businessConsistency?.phone.status);
-  });
+    const audit = (homePhone: string, contactPhone: string) => {
+      const phoneLink = (phone: string) => (phone ? `<a href="tel:${phone}">${phone}</a>` : '');
+      const home = `<html><body><h1>Acme</h1><a href="/contact">Contact</a>${phoneLink(homePhone)}</body></html>`;
+      const contact = `<html><body><h1>Contact</h1>${phoneLink(contactPhone)}</body></html>`;
+      const transport = {
+        request: async (request: { url: string }) => ({
+          url: request.url,
+          statusCode: 200,
+          headers: { 'content-type': 'text/html' },
+          body: new TextEncoder().encode(request.url.endsWith('/contact') ? contact : home),
+          ttfbMs: 1,
+        }),
+      };
+      return auditSite('https://example.test/', { categories: ['local-seo'], transport, dnsLookup: async () => ['93.184.216.34'] });
+    };
+    const same = await audit('+14155550100', '+14155550100');
+    expect(same.businessConsistency?.phone).toEqual({ status: 'consistent', pagesCompared: 2 });
+    const different = await audit('+14155550100', '+14155550199');
+    expect(different.businessConsistency?.phone).toEqual({ status: 'inconsistent', pagesCompared: 2 });
+    const single = await audit('+14155550100', '');
+    expect(single.businessConsistency?.phone).toEqual({ status: 'not enough data', pagesCompared: 1 });
+  }, 20_000);
 });

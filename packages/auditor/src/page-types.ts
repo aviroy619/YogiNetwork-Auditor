@@ -1,11 +1,13 @@
 export type PageType = 'business' | 'article' | 'other';
 
-const businessPath = /^(?:contact|about|location|branch|store|office|service-area|services|products|pricing|booking)(?:\/|$)/i;
+const strongBusiness = new Set(['contact', 'contact-us', 'get-in-touch', 'about', 'about-us', 'who-we-are', 'location', 'locations', 'our-location', 'our-locations', 'find-us', 'branch', 'branches', 'store', 'stores', 'store-locator', 'office', 'offices', 'service-area', 'service-areas', 'areas-we-serve', 'service', 'services', 'our-services', 'product', 'products', 'pricing', 'prices', 'booking', 'book', 'book-now', 'appointment', 'appointments']);
+const weakBusiness = ['contact', 'location', 'branch', 'office', 'service', 'services', 'near', 'clinic', 'showroom'];
 const articlePath = /(?:^|\/)(?:blog|news|articles?|posts?|insights|guides|resources|tags?|categories?|authors?)(?:\/|$)|\/(?:20\d{2})(?:\/|$)/i;
 
 export interface PageSignals {
   url: string;
   html?: string | null;
+  start?: boolean;
 }
 
 function hasArticleJsonLd(html: string): boolean {
@@ -24,9 +26,12 @@ export function classifyPage(page: PageSignals): PageType {
   } catch {
     pathname = page.url.replace(/^https?:\/\//i, '').replace(/^\/+/, '');
   }
-  if (pathname === '') return 'business';
-  if (businessPath.test(pathname)) return 'business';
-  if (articlePath.test(pathname) || hasArticleJsonLd(page.html ?? '') || hasArticleOpenGraph(page.html ?? '')) return 'article';
+  const segments = pathname.split('/').filter(Boolean).map((segment) => segment.replace(/\.(?:html?|php)$/i, '').toLowerCase());
+  if (page.start || pathname === '') return 'business';
+  if (segments.some((segment) => articlePath.test(`/${segment}/`))) return 'article';
+  if (segments.some((segment) => strongBusiness.has(segment))) return 'business';
+  if (articlePath.test(`/${pathname}`) || hasArticleJsonLd(page.html ?? '') || hasArticleOpenGraph(page.html ?? '')) return 'article';
+  if (segments.some((segment) => weakBusiness.some((word) => segment.split('-').slice(1, -1).includes(word) || segment.startsWith(`${word}-`) || segment.endsWith(`-${word}`)))) return 'business';
   return 'other';
 }
 

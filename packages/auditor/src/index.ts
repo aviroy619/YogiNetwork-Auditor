@@ -82,15 +82,17 @@ function isAxeFailure(page: { viewports: readonly { axe?: { status?: string } }[
   return page.viewports.some((viewport) => viewport.axe?.status === 'failed');
 }
 
-function pageTypes(crawl: { pages: readonly { url: string; html?: string | null }[] }): Map<string, PageType> {
-  return new Map(crawl.pages.map((page) => [page.url, classifyPage(page)]));
+function pageTypes(crawl: { startUrl: string; pages: readonly { url: string; html?: string | null }[] }): Map<string, PageType> {
+  return new Map(crawl.pages.map((page) => [page.url, classifyPage({ ...page, start: page.url === crawl.startUrl })]));
 }
 
 function pagePriority(url: string): number {
   const type = classifyPage({ url });
   if (type === 'article') return 3;
   if (type === 'other') return 2;
-  return /\/(?:contact|about|location|branch|store|office)(?:\/|$)/i.test(new URL(url).pathname) ? 0 : 1;
+  const prioritySegments = new Set(['contact', 'contact-us', 'about', 'about-us', 'location', 'locations', 'branch', 'branches', 'store', 'stores', 'office', 'offices']);
+  const segments = new URL(url).pathname.split('/').filter(Boolean).map((segment) => segment.replace(/\.(?:html?|php)$/i, '').toLowerCase());
+  return segments.some((segment) => prioritySegments.has(segment)) ? 0 : 1;
 }
 
 function consistencyDetail(pages: readonly { businessName?: string | null; phones?: readonly string[] | null; address?: unknown }[], field: 'name' | 'phone' | 'address', inconsistent: boolean): BusinessConsistencyDetail {
@@ -159,7 +161,9 @@ export async function auditSite(url: string, options: AuditOptions = {}): Promis
 
   const crawlData = collectHtmlEvidence(crawl).auditData;
   const types = pageTypes(crawl);
-  const businessUrls = new Set(crawl.pages.filter((page) => types.get(page.url) === 'business').map((page) => page.url));
+  const businessUrls = new Set(crawl.pages
+    .filter((page) => types.get(page.url) === 'business')
+    .flatMap((page) => [page.url, page.finalUrl]));
   const localPages = crawlData.localSeo.pages.filter((page) => businessUrls.has(page.url));
   const articleOrOther = crawl.pages.filter((page) => types.get(page.url) !== 'business').length;
   const filteredLocalSeo = { ...crawlData.localSeo, pages: localPages };
@@ -225,7 +229,7 @@ export async function auditSite(url: string, options: AuditOptions = {}): Promis
   const report = await engine.run({
     target: { url },
     data,
-    options: { categories: selectedCategories, ruleIds },
+    options: { ruleIds },
   });
   if (!localWasSelected || localPages.length <= 1) {
     return { report, limitations, pagesAudited };

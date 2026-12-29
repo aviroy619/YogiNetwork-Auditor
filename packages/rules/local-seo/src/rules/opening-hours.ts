@@ -22,7 +22,7 @@ export const missingOpeningHoursRule: AuditRule = {
       return [];
     }
     const findings: FindingInput[] = [];
-    const pages = data.pages.length > 1 ? data.pages : selectPrimaryPages(data.pages);
+    let pages = selectPrimaryPages(data.pages);
     if (data.pages.length > 1) {
       const anyHours = data.pages.some((page) => {
         const nodes = page.jsonLd === undefined ? [] : extractLocalBusinessNodes(page.jsonLd ?? []);
@@ -30,6 +30,7 @@ export const missingOpeningHoursRule: AuditRule = {
         return declared || nodes.some((node) => nodeHasOpeningHours(node));
       });
       if (anyHours) return [];
+      pages = pages.slice(0, 1);
     }
     for (const page of pages) {
       const nodes = page.jsonLd === undefined ? [] : extractLocalBusinessNodes(page.jsonLd ?? []);
@@ -47,7 +48,9 @@ export const missingOpeningHoursRule: AuditRule = {
       }
       findings.push({
         title: 'No opening hours found',
-        description: nodes.length > 0
+        description: data.pages.length > 1
+          ? `None of the ${data.pages.length} audited business pages has opening hours.`
+          : nodes.length > 0
           ? `The LocalBusiness structured data on ${page.url} declares no opening hours and no visible hours were detected.`
           : `No opening hours were found on ${page.url}.`,
         key: page.url,

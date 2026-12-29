@@ -10,5 +10,7 @@ export interface TransportRequest { url: string; method?: string; headers?: Read
 export type HttpTransport = { request(request: TransportRequest): Promise<TransportResponse> };
 export type DnsLookup = (hostname: string) => Promise<readonly string[]>;
 export interface AuditOptions { site?: boolean; maxPages?: number; browser?: boolean; categories?: readonly AuditCategory[]; signal?: AbortSignal; transport?: HttpTransport; dnsLookup?: DnsLookup; onProgress?: (event: unknown) => void; }
-export interface AuditResult { report: AuditReport; limitations: string[]; pagesAudited: number; }
+export interface BusinessConsistencyDetail { status: 'consistent' | 'inconsistent' | 'not enough data'; pagesCompared: number; }
+export interface BusinessConsistency { name: BusinessConsistencyDetail; phone: BusinessConsistencyDetail; address: BusinessConsistencyDetail; }
+export interface AuditResult { report: AuditReport; limitations: string[]; pagesAudited: number; businessConsistency?: BusinessConsistency; }
 export function auditSite(url: string, options?: AuditOptions): Promise<AuditResult>;

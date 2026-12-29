@@ -10,6 +10,7 @@ import { createTechnicalSeoEngine } from '@yoginetwork/rules-technical-seo';
 import { createTrackingEngine } from '@yoginetwork/rules-tracking';
 import type { AuditCategory } from '@yoginetwork/contracts';
 import type { AuditReport } from '@yoginetwork/contracts';
+import { classifyPage, type PageType } from './page-types.js';
 
 export type { AuditCategory };
 
@@ -28,6 +29,18 @@ export interface AuditResult {
   report: AuditReport;
   limitations: string[];
   pagesAudited: number;
+  businessConsistency?: BusinessConsistency;
+}
+
+export interface BusinessConsistencyDetail {
+  status: 'consistent' | 'inconsistent' | 'not enough data';
+  pagesCompared: number;
+}
+
+export interface BusinessConsistency {
+  name: BusinessConsistencyDetail;
+  phone: BusinessConsistencyDetail;
+  address: BusinessConsistencyDetail;
 }
 
 function createEngine(): AuditEngine {
@@ -69,6 +82,22 @@ function isAxeFailure(page: { viewports: readonly { axe?: { status?: string } }[
   return page.viewports.some((viewport) => viewport.axe?.status === 'failed');
 }
 
+function pageTypes(crawl: { pages: readonly { url: string; html?: string | null }[] }): Map<string, PageType> {
+  return new Map(crawl.pages.map((page) => [page.url, classifyPage(page)]));
+}
+
+function pagePriority(url: string): number {
+  const type = classifyPage({ url });
+  if (type === 'article') return 3;
+  if (type === 'other') return 2;
+  return /\/(?:contact|about|location|branch|store|office)(?:\/|$)/i.test(new URL(url).pathname) ? 0 : 1;
+}
+
+function consistencyDetail(pages: readonly { businessName?: string | null; phones?: readonly string[] | null; address?: unknown }[], field: 'name' | 'phone' | 'address', inconsistent: boolean): BusinessConsistencyDetail {
+  const pagesCompared = pages.filter((page) => field === 'name' ? Boolean(page.businessName?.trim()) : field === 'phone' ? Boolean(page.phones?.length) : page.address !== undefined && page.address !== null).length;
+  return { pagesCompared, status: pagesCompared < 2 ? 'not enough data' : inconsistent ? 'inconsistent' : 'consistent' };
+}
+
 function browserError(error: unknown): Error | null {
   if (!(error instanceof Error)) {
     return null;
@@ -85,17 +114,23 @@ function browserError(error: unknown): Error | null {
 
 export async function auditSite(url: string, options: AuditOptions = {}): Promise<AuditResult> {
   const categories = requestedCategories(options.categories);
+  const localWasSelected = categories.includes('local-seo');
+  const onlyLocal = categories.length === 1 && localWasSelected;
   if (!options.browser && categories.length === 1 && categories[0] === 'accessibility') {
     throw new Error('Accessibility checks need --browser.');
   }
 
-  const maxPages = options.maxPages ?? 100;
+  const maxPages = options.maxPages ?? 25;
+  const site = options.site ?? true;
   const crawler = new Crawler({ transport: options.transport, dnsLookup: options.dnsLookup });
   const crawl = await crawler.crawl(url, {
-    mode: options.site ? 'site' : 'single',
+    mode: site ? 'site' : 'single',
     maxPages,
+    concurrency: 1,
     signal: options.signal,
     onProgress: options.onProgress,
+    prioritize: pagePriority,
+    shouldEnqueue: onlyLocal ? (candidate) => classifyPage({ url: candidate }) === 'business' : undefined,
   });
 
   if (crawl.status === 'cancelled' || options.signal?.aborted) {
@@ -123,7 +158,17 @@ export async function auditSite(url: string, options: AuditOptions = {}): Promis
   }
 
   const crawlData = collectHtmlEvidence(crawl).auditData;
+  const types = pageTypes(crawl);
+  const businessUrls = new Set(crawl.pages.filter((page) => types.get(page.url) === 'business').map((page) => page.url));
+  const localPages = crawlData.localSeo.pages.filter((page) => businessUrls.has(page.url));
+  const articleOrOther = crawl.pages.filter((page) => types.get(page.url) !== 'business').length;
+  const filteredLocalSeo = { ...crawlData.localSeo, pages: localPages };
   let data: Record<string, unknown> = { ...crawlData };
+  if (localWasSelected) {
+    data.localSeo = filteredLocalSeo;
+    const businessLabel = localPages.length === 1 ? 'business page' : 'business pages';
+    limitations.push(`Local business checks used ${localPages.length} ${businessLabel}; ${articleOrOther} other pages were left out.`);
+  }
   let pagesAudited = crawl.pages.filter((page) => isSuccessful(page.status)).length;
 
   if (options.browser) {
@@ -144,7 +189,7 @@ export async function auditSite(url: string, options: AuditOptions = {}): Promis
 
       data = {
         technicalSeo: crawlData.technicalSeo,
-        localSeo: crawlData.localSeo,
+        localSeo: filteredLocalSeo,
         schema: crawlData.schema,
         conversion: rendered.auditData.conversion,
         tracking: rendered.auditData.tracking,
@@ -172,10 +217,24 @@ export async function auditSite(url: string, options: AuditOptions = {}): Promis
   const selectedCategories = options.browser
     ? categories
     : categories.filter((category) => category !== 'accessibility');
-  const report = await createEngine().run({
+  const engine = createEngine();
+  const ruleIds = engine.registry.list()
+    .filter((rule) => selectedCategories.includes(rule.category as AuditCategory)
+      || (localWasSelected && rule.id.startsWith('local-seo.')))
+    .map((rule) => rule.id);
+  const report = await engine.run({
     target: { url },
     data,
-    options: { categories: selectedCategories },
+    options: { categories: selectedCategories, ruleIds },
   });
-  return { report, limitations, pagesAudited };
+  if (!localWasSelected || localPages.length <= 1) {
+    return { report, limitations, pagesAudited };
+  }
+  const hasFinding = (id: string): boolean => report.findings.some((finding) => finding.ruleId === id);
+  const businessConsistency: BusinessConsistency = {
+    name: consistencyDetail(localPages, 'name', hasFinding('local-seo.inconsistent-business-name')),
+    phone: consistencyDetail(localPages, 'phone', hasFinding('local-seo.inconsistent-business-phone')),
+    address: consistencyDetail(localPages, 'address', hasFinding('local-seo.inconsistent-business-address')),
+  };
+  return { report, limitations, pagesAudited, businessConsistency };
 }

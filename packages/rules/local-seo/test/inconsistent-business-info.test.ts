@@ -55,6 +55,16 @@ describe('local-seo.inconsistent-business-phone', () => {
     expect(findings).toEqual([]);
   });
 
+  it('does not report a page that shares one of two common numbers', async () => {
+    const findings = await evaluate(inconsistentBusinessPhoneRule, makeData({
+      pages: [
+        makePage({ phones: ['+1 415 555 0100', '+1 415 555 0199'] }),
+        about({ phones: ['+1 415 555 0100'] }),
+      ],
+    }));
+    expect(findings).toEqual([]);
+  });
+
   it('reports a different number', async () => {
     const findings = await evaluate(inconsistentBusinessPhoneRule, makeData({
       pages: [home, about({ phones: ['+1 415 555 0199'] })],

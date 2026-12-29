@@ -46,6 +46,14 @@ describe('local-seo.missing-opening-hours', () => {
     expect(findings).toEqual([]);
   });
 
+  it('does not report when hours exist on another page', async () => {
+    const findings = await evaluate(missingOpeningHoursRule, [
+      makePage({ jsonLd: [], openingHours: [] }),
+      makePage({ url: 'https://acme.example/contact', isPrimary: false, jsonLd: [], openingHours: HOURS }),
+    ]);
+    expect(findings).toEqual([]);
+  });
+
   it('does not report when nothing was collected', async () => {
     const findings = await evaluate(missingOpeningHoursRule, pageWith({
       jsonLd: undefined,

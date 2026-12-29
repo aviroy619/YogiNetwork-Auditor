@@ -21,11 +21,12 @@ export function parseArguments(argv: readonly string[]) {
       help: { type: 'boolean' },
       version: { type: 'boolean' },
       site: { type: 'boolean' },
+      page: { type: 'boolean' },
       browser: { type: 'boolean' },
       category: { type: 'string' },
       format: { type: 'string', default: 'text' },
       output: { type: 'string' },
-      'max-pages': { type: 'string', default: '100' },
+      'max-pages': { type: 'string', default: '25' },
       'fail-on': { type: 'string' },
     },
   });
@@ -80,6 +81,10 @@ function textReport(result: AuditResult, url: string): string {
       lines.push(`+${distinctAffectedItems(entries).length - 5} more`);
     }
   }
+  if (result.businessConsistency) {
+    const consistency = result.businessConsistency;
+    lines.push('', 'Business details across the site', `Name: ${consistency.name.status} on ${consistency.name.pagesCompared} pages`, `Phone: ${consistency.phone.status} on ${consistency.phone.pagesCompared} pages`, `Address: ${consistency.address.status} on ${consistency.address.pagesCompared} pages`);
+  }
   lines.push('', 'Limitations', ...result.limitations.map((limitation) => `- ${limitation}`), '', 'Read-only: this auditor never modifies the website.');
   return lines.join('\n');
 }
@@ -102,11 +107,12 @@ function helpText(): string {
     'Usage: yogi-audit <url> [options]',
     '',
     'Options:',
-    '  --site                 Crawl the site instead of one page.',
+    '  --site                 Crawl the whole site (default).',
+    '  --page                 Audit only the supplied page.',
     '  --browser              Add rendered browser and accessibility checks.',
     '  --category <names>     Comma-separated audit categories.',
     '  --format <format>      Output text, md, or json.',
-    '  --max-pages <number>   Maximum pages to crawl, from 1 to 1000.',
+    '  --max-pages <number>   Maximum pages to crawl, from 1 to 1000 (default 25).',
     '  --fail-on <severity>   Exit 1 at low, medium, high, or critical.',
     '  --output <file>        Write the report to a file.',
     '  --help                 Show this help.',
@@ -140,6 +146,9 @@ export async function runCli(
       throw new Error('Usage: yogi-audit <url>');
     }
     const url = normalizeUrl(parsed.positionals[0]);
+    if (parsed.values.page && parsed.values.site) {
+      throw new Error('--page cannot be used together with --site.');
+    }
     if (!['text', 'md', 'json'].includes(parsed.values.format)) {
       throw new Error('Invalid --format. Use text, md or json.');
     }
@@ -156,7 +165,7 @@ export async function runCli(
       throw new Error('Invalid --fail-on. Use low, medium, high or critical.');
     }
     const result = await auditSite(url, {
-      site: parsed.values.site,
+      site: parsed.values.page ? false : true,
       browser: parsed.values.browser,
       maxPages,
       categories: requested as AuditCategory[],
@@ -169,9 +178,9 @@ export async function runCli(
       },
     });
     const output = parsed.values.format === 'json'
-      ? JSON.stringify({ ...JSON.parse(renderJsonReport(result.report)), limitations: result.limitations, pagesAudited: result.pagesAudited }, null, 2)
+      ? JSON.stringify({ ...JSON.parse(renderJsonReport(result.report)), limitations: result.limitations, pagesAudited: result.pagesAudited, ...(result.businessConsistency ? { businessConsistency: result.businessConsistency } : {}) }, null, 2)
       : parsed.values.format === 'md'
-        ? `${renderMarkdownReport(result.report)}\n\n## Limitations\n${result.limitations.map((limitation) => `- ${limitation}`).join('\n')}`
+        ? `${renderMarkdownReport(result.report)}${result.businessConsistency ? `\n\n## Business details across the site\nName: ${result.businessConsistency.name.status} on ${result.businessConsistency.name.pagesCompared} pages\nPhone: ${result.businessConsistency.phone.status} on ${result.businessConsistency.phone.pagesCompared} pages\nAddress: ${result.businessConsistency.address.status} on ${result.businessConsistency.address.pagesCompared} pages` : ''}\n\n## Limitations\n${result.limitations.map((limitation) => `- ${limitation}`).join('\n')}`
         : textReport(result, url);
     if (parsed.values.output) {
       await writeFile(parsed.values.output, output);

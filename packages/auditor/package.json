@@ -1,6 +1,6 @@
 {
   "name": "@yoginetwork/auditor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Read-only website audits for Node.js and the yogi-audit CLI.",
   "private": false,
   "license": "ISC",

@@ -7,7 +7,7 @@ import {
   phoneKey,
   stripLegalSuffix,
 } from '../normalize.js';
-import { findInconsistencies } from '../pages.js';
+import { findInconsistencies, groupPagesForConsistency } from '../pages.js';
 import { referenceEvidence, textEvidence } from '../evidence.js';
 
 const MANUAL_NOTE = 'Manual fix only: this auditor never modifies the website.';
@@ -40,24 +40,39 @@ function buildFindings(
   }));
 }
 
-function readPhoneList(page: LocalSeoPage): string | null | undefined {
-  const phones = page.phones;
-  if (phones === undefined) {
-    return undefined;
-  }
-  if (phones === null) {
-    return null;
-  }
-  return phones.join(', ');
+function phoneKeys(page: LocalSeoPage): string[] {
+  return [...new Set((page.phones ?? [])
+    .map((phone) => phoneKey(phone))
+    .filter((key): key is string => key !== undefined))];
 }
 
-function normalizePhoneList(raw: string): string {
-  const keys = raw
-    .split(',')
-    .map((entry) => phoneKey(entry))
-    .filter((key): key is string => key !== undefined);
-  return [...new Set(keys)].sort()
-    .join('|');
+function phoneFindings(data: LocalSeoData): FindingInput[] {
+  const findings: FindingInput[] = [];
+  for (const group of groupPagesForConsistency(data)) {
+    const counts = new Map<string, number>();
+    const pageKeys = group.map((page) => phoneKeys(page));
+    for (const keys of pageKeys) {
+      for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const common = [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0];
+    for (let index = 0; index < group.length; index += 1) {
+      const page = group[index];
+      const keys = pageKeys[index] ?? [];
+      const sharesCommonNumber = common !== undefined && keys.includes(common);
+      if (sharesCommonNumber || keys.length === 0 || common === undefined) continue;
+      findings.push({
+        title: 'Phone number differs across pages',
+        description: `The phone number on ${page.url} does not share a number with the numbers used elsewhere on this location.`,
+        severity: 'medium',
+        confidence: 'high',
+        key: page.url,
+        location: page.url,
+        evidence: [referenceEvidence('Page', page.url), textEvidence('Found', page.phones?.join(', ') ?? '')],
+        recommendation: `Use one consistent phone number on every page of the same location. ${MANUAL_NOTE}`,
+      });
+    }
+  }
+  return findings;
 }
 
 export const inconsistentBusinessNameRule: AuditRule = {
@@ -95,14 +110,7 @@ export const inconsistentBusinessPhoneRule: AuditRule = {
     if (data === undefined) {
       return [];
     }
-    return buildFindings(
-      'Phone number',
-      'phone number',
-      'medium',
-      readPhoneList,
-      normalizePhoneList,
-      data,
-    );
+    return phoneFindings(data);
   },
 };
 

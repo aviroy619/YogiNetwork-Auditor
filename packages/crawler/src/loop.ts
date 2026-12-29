@@ -41,6 +41,17 @@ export async function runCrawlLoop(state: CrawlLoopState): Promise<CrawlLoopResu
       status = 'partial';
       break;
     }
+    if (config.prioritize !== undefined && queue.length > 1) {
+      const prioritized = queue
+        .map((task, index) => ({ task, index, score: config.prioritize?.(task.url) ?? 0 }))
+        .sort((left, right) => {
+          if (left.task.discovery === 'start') return -1;
+          if (right.task.discovery === 'start') return 1;
+          return left.score - right.score || left.index - right.index;
+        })
+        .map((entry) => entry.task);
+      queue.splice(0, queue.length, ...prioritized);
+    }
     const batchSize = Math.max(1, Math.min(config.concurrency, config.maxPages - pages.length));
     const batch = queue.splice(0, batchSize);
     const results = await Promise.all(batch.map(async (task) => {

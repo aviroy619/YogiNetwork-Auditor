@@ -22,7 +22,16 @@ export const missingOpeningHoursRule: AuditRule = {
       return [];
     }
     const findings: FindingInput[] = [];
-    for (const page of selectPrimaryPages(data.pages)) {
+    const pages = data.pages.length > 1 ? data.pages : selectPrimaryPages(data.pages);
+    if (data.pages.length > 1) {
+      const anyHours = data.pages.some((page) => {
+        const nodes = page.jsonLd === undefined ? [] : extractLocalBusinessNodes(page.jsonLd ?? []);
+        const declared = page.openingHours !== undefined && page.openingHours !== null && page.openingHours.length > 0;
+        return declared || nodes.some((node) => nodeHasOpeningHours(node));
+      });
+      if (anyHours) return [];
+    }
+    for (const page of pages) {
       const nodes = page.jsonLd === undefined ? [] : extractLocalBusinessNodes(page.jsonLd ?? []);
       if (nodes.some((node) => nodeHasOpeningHours(node))) {
         continue;

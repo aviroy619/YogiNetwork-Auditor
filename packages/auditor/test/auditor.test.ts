@@ -108,7 +108,8 @@ describe('auditor CLI contract', () => {
     const streams = { stdout: { write: (text: string) => { output.push(text); } }, stderr: { write: (text: string) => { errors.push(text); } } };
     expect(await runCli(['--help'], streams)).toBe(0);
     expect(await runCli(['--version'], streams)).toBe(0);
-    expect(output.join('')).toContain('0.1.0');
+    const packageJson = JSON.parse(await readFile(path.resolve('package.json'), 'utf8')) as { version: string };
+    expect(output.join('')).toContain(packageJson.version);
     expect(await runCli(['example.test', '--format', 'bad'], streams)).toBe(2);
     expect(await runCli(['example.test'], { ...streams, transport: { request: async (request: { url: string }) => ({ url: request.url, statusCode: 500, headers: {}, body: new Uint8Array(), ttfbMs: 1 }) }, dnsLookup: async () => ['93.184.216.216'] })).toBe(2);
     expect(errors.join('')).toContain('Invalid --format');
@@ -124,5 +125,56 @@ describe('auditor CLI contract', () => {
     expect(result.report.results?.every((entry) => (entry as { category?: string }).category === 'technical-seo' || (entry as { skipped?: boolean }).skipped)).toBe(true);
     const all = await auditSite('https://example.test/', { transport, dnsLookup: async () => ['93.184.216.34'] });
     expect(all.report.results?.filter((entry) => (entry as { category?: string }).category === 'accessibility').every((entry) => (entry as { skipped?: boolean }).skipped)).toBe(true);
+  });
+
+  it('uses whole-site crawling by default and supports --page', async () => {
+    const body = new TextEncoder().encode('<html><body><a href="/about">About</a></body></html>');
+    const requests: string[] = [];
+    const transport = { request: async (request: { url: string }) => { requests.push(request.url); return { url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }; } };
+    await auditSite('https://example.test/', { maxPages: 2, transport, dnsLookup: async () => ['93.184.216.34'] });
+    expect(requests).toContain('https://example.test/about');
+    requests.length = 0;
+    await runCli(['example.test', '--page'], { stdout: { write: () => true }, stderr: { write: () => true }, transport, dnsLookup: async () => ['93.184.216.34'] });
+    expect(requests).toEqual(['https://example.test/']);
+    expect(await runCli(['example.test', '--page', '--site'], { stdout: { write: () => true }, stderr: { write: () => true } })).toBe(2);
+  });
+
+  it('fetches business pages before blog pages and skips blog URLs for local-only audits', async () => {
+    const links = ['/contact', ...Array.from({ length: 30 }, (_, index) => `/blog/post-${index + 1}`)];
+    const body = new TextEncoder().encode(`<html><body>${links.map((link) => `<a href="${link}">${link}</a>`).join('')}</body></html>`);
+    const requests: string[] = [];
+    const transport = { request: async (request: { url: string }) => { requests.push(request.url); return { url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }; } };
+    await auditSite('https://example.test/', { maxPages: 5, categories: ['technical-seo'], transport, dnsLookup: async () => ['93.184.216.34'] });
+    expect(requests.slice(0, 2)).toEqual(['https://example.test/', 'https://example.test/contact']);
+    requests.length = 0;
+    await auditSite('https://example.test/', { maxPages: 5, categories: ['local-seo'], transport, dnsLookup: async () => ['93.184.216.34'] });
+    expect(requests.some((url) => url.includes('/blog/'))).toBe(false);
+  });
+
+  it('runs local schema rules and keeps technical findings on article pages', async () => {
+    const body = new TextEncoder().encode('<html><body><img src="/hero.jpg" alt=""></body></html>');
+    const transport = { request: async (request: { url: string }) => ({ url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }) };
+    const local = await auditSite('https://example.test/', { site: false, categories: ['local-seo'], transport, dnsLookup: async () => ['93.184.216.34'] });
+    expect(local.report.findings.some((finding) => finding.ruleId === 'local-seo.missing-localbusiness-schema')).toBe(true);
+    const technical = await auditSite('https://example.test/blog/post', { site: false, categories: ['technical-seo'], transport, dnsLookup: async () => ['93.184.216.34'] });
+    expect(technical.report.findings.some((finding) => finding.ruleId === 'technical-seo.missing-image-alt')).toBe(true);
+  });
+
+  it('leaves article phone differences out of local checks, including root BlogPosting pages', async () => {
+    const home = '<a href="/story">Story</a>';
+    const article = '<script type="application/ld+json">{"@type":"BlogPosting"}</script><script type="application/ld+json">{"@type":"LocalBusiness","telephone":"+19999999999"}</script>';
+    const transport = { request: async (request: { url: string }) => ({ url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body: new TextEncoder().encode(request.url.endsWith('/story') ? article : home), ttfbMs: 1 }) };
+    const result = await auditSite('https://example.test/', { categories: ['local-seo', 'technical-seo'], transport, dnsLookup: async () => ['93.184.216.34'] });
+    expect(result.report.findings.some((finding) => finding.ruleId === 'local-seo.inconsistent-business-phone')).toBe(false);
+  });
+
+  it('returns all three business consistency statuses', async () => {
+    const body = new TextEncoder().encode('<html><body>Acme</body></html>');
+    const transport = { request: async (request: { url: string }) => ({ url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }) };
+    const one = await auditSite('https://example.test/', { site: false, categories: ['local-seo'], transport, dnsLookup: async () => ['93.184.216.216'] });
+    expect(one.businessConsistency).toBeUndefined();
+    const two = await auditSite('https://example.test/', { categories: ['local-seo'], maxPages: 2, transport, dnsLookup: async () => ['93.184.216.216'] });
+    expect(two.businessConsistency?.name.status).toBeDefined();
+    expect(['consistent', 'inconsistent', 'not enough data']).toContain(two.businessConsistency?.phone.status);
   });
 });

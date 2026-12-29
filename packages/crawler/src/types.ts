@@ -43,6 +43,8 @@ export interface CrawlConfig {
   maxSitemaps: number;
   signal?: AbortSignal;
   onProgress?: (event: CrawlProgressEvent) => void;
+  prioritize?: (url: string) => number;
+  shouldEnqueue?: (url: string) => boolean;
 }
 
 export interface CrawlLink {

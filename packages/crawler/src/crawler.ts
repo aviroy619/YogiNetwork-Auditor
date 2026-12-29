@@ -127,6 +127,10 @@ export class Crawler {
     let dateSegmentUrls = 0;
 
     const enqueue = (task: PageTask): boolean => {
+      if (task.discovery !== 'start' && config.shouldEnqueue !== undefined && !config.shouldEnqueue(task.url)) {
+        coverage.skipped += 1;
+        return false;
+      }
       const key = urlKey(task.url);
       if (visited.has(key)) {
         coverage.skipped += 1;

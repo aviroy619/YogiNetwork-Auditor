@@ -4,7 +4,7 @@ Read-only website audits for Node.js and the `yogi-audit` command. Learn more at
 
 Install with `npm install @yoginetwork/auditor`. Browser mode additionally needs `npm install -D playwright`.
 
-Use `yogi-audit --help` for all options. `--category` accepts `local-seo`, `technical-seo`, `structured-data`, `performance`, `accessibility`, `analytics`, or `conversion`. Browser mode requires Playwright and Chromium: `npm install -D playwright && npx playwright install chromium`. Browser audits render at most five pages.
+Use `yogi-audit --help` for all options. Audits crawl the whole site by default, up to 25 pages; use `--page` for one page. `--category` accepts `local-seo`, `technical-seo`, `structured-data`, `performance`, `accessibility`, `analytics`, or `conversion`. Browser mode requires Playwright and Chromium: `npm install -D playwright && npx playwright install chromium`. Browser audits render at most five pages.
 
 Examples:
 
@@ -18,7 +18,7 @@ await auditSite('https://example.com', { categories: ['technical-seo', 'structur
 
 ```sh
 yogi-audit https://example.com --format text
-yogi-audit https://example.com --site --max-pages 100 --format json --output report.json
+yogi-audit https://example.com --site --max-pages 25 --format json --output report.json
 yogi-audit https://example.com --browser --format md
 ```
 

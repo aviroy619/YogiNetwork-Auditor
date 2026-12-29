@@ -15,7 +15,7 @@ import {
 import { remainingQuota, runPageSpeed, type LighthouseCategory, type LighthouseResult, type Strategy } from './psi.js';
 import { Icon, type IconName } from './icons.js';
 
-const TOTAL_CHECKS = 146;
+export const TOTAL_CHECKS = 146;
 const LAST_AUDIT_KEY = 'lastAudit';
 
 type Screen = 'start' | 'auditing' | 'results' | 'pagespeed' | 'blocked';
@@ -67,20 +67,27 @@ interface PageSpeedState {
   status: string;
   credits: number | null;
   result: LighthouseResult | null;
+  results: Record<Strategy, LighthouseResult | null>;
+  errors: Record<Strategy, string>;
+  statuses: Record<Strategy, string>;
   run: () => void;
+}
+
+export function selectStrategyResult(results: Record<Strategy, LighthouseResult | null>, strategy: Strategy): LighthouseResult | null {
+  return results[strategy];
 }
 
 function usePageSpeed(url: string | null): PageSpeedState {
   const [strategy, setStrategy] = useState<Strategy>('mobile');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [status, setStatus] = useState('No test run yet.');
+  const [errors, setErrors] = useState<Record<Strategy, string>>({ mobile: '', desktop: '' });
+  const [statuses, setStatuses] = useState<Record<Strategy, string>>({ mobile: 'No test run yet.', desktop: 'No test run yet.' });
   const [credits, setCredits] = useState<number | null>(null);
-  const [result, setResult] = useState<LighthouseResult | null>(null);
+  const [results, setResults] = useState<Record<Strategy, LighthouseResult | null>>({ mobile: null, desktop: null });
   const forUrl = useRef<string | null>(null);
   useEffect(() => {
     if (url === null) return undefined;
-    if (forUrl.current !== url) { forUrl.current = url; setResult(null); setError(''); setStatus('No test run yet.'); }
+    if (forUrl.current !== url) { forUrl.current = url; setResults({ mobile: null, desktop: null }); setErrors({ mobile: '', desktop: '' }); setStatuses({ mobile: 'No test run yet.', desktop: 'No test run yet.' }); }
     let live = true;
     remainingQuota().then((value) => { if (live) setCredits(value); }).catch(() => undefined);
     return () => { live = false; };
@@ -88,21 +95,21 @@ function usePageSpeed(url: string | null): PageSpeedState {
   function run(): void {
     if (url === null || busy) return;
     const target = url; const chosen = strategy;
-    setBusy(true); setError(''); setStatus(`Running ${chosen} test…`);
+    setBusy(true); setErrors((value) => ({ ...value, [chosen]: '' })); setStatuses((value) => ({ ...value, [chosen]: `Running ${chosen} test…` }));
     runPageSpeed(target, chosen)
       .then((value) => {
         if (forUrl.current !== target) return;
-        setResult(value); setCredits(value.remaining);
-        setStatus(`${value.cached ? 'Cached' : 'New'} ${chosen} test complete.`);
+        setResults((current) => ({ ...current, [chosen]: value })); setCredits(value.remaining);
+        setStatuses((current) => ({ ...current, [chosen]: `${value.cached ? 'Cached' : 'New'} ${chosen} test complete.` }));
       })
       .catch((caught: unknown) => {
         if (forUrl.current !== target) return;
         const message = sanitizeErrorMessage(caught);
-        setError(message); setStatus(message);
+        setErrors((current) => ({ ...current, [chosen]: message })); setStatuses((current) => ({ ...current, [chosen]: message }));
       })
       .finally(() => setBusy(false));
   }
-  return { strategy, setStrategy, busy, error, status, credits, result, run };
+  return { strategy, setStrategy, busy, error: errors[strategy], status: statuses[strategy], credits, result: results[strategy], results, errors, statuses, run };
 }
 
 // ---------- Header ----------
@@ -546,7 +553,27 @@ function formatMs(value: number | null): string {
   return value === null ? 'Not measured' : `${Math.round(value).toLocaleString()} ms`;
 }
 
+export function formatGoogleMetric(value: number | null, cls = false): string {
+  if (value === null || value === undefined) return 'Not available';
+  if (cls) return value.toFixed(2);
+  return value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`;
+}
+
+const plainFindingText = (value: string): string => value.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+export function orderFindings(findings: readonly LighthouseResult['findings'][number][]): LighthouseResult['findings'] {
+  return [...findings].sort((a, b) => (b.savingsMs ?? 0) - (a.savingsMs ?? 0) || (a.score ?? 101) - (b.score ?? 101));
+}
+
+function FindingsCard({ result }: { result: LighthouseResult | null }): React.JSX.Element {
+  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const findings = orderFindings(result?.findings ?? []);
+  const shown = all ? findings : findings.slice(0, 5);
+  return <section className="card"><h2 className="card-title">What Google found</h2>{shown.length === 0 ? <p className="empty">No findings.</p> : <ul className="issue-list">{shown.map((finding) => <li key={finding.id} className="issue-row"><button type="button" className="section-row" onClick={() => setOpen(open === finding.id ? null : finding.id)}><span className="issue-title">{finding.title}</span><span>{finding.displayValue ?? 'Not available'}</span>{finding.savingsMs !== null && finding.savingsMs > 0 && <span>saves ~{formatGoogleMetric(finding.savingsMs)}</span>}</button>{open === finding.id && <p className="info-line">{plainFindingText(finding.description)}</p>}</li>)}</ul>}{!all && findings.length > 5 && <button type="button" className="link-btn" onClick={() => setAll(true)}>Show all {findings.length}</button>}</section>;
+}
+
 function PageSpeedScreen({ lab, psi, onBack }: { lab: LabLoad | null; psi: PageSpeedState; onBack: () => void }): React.JSX.Element {
+  const result = psi.result;
   const labRows: { label: string; value: number | null; limit: number }[] = [
     { label: 'TTFB', value: lab?.ttfbMs ?? null, limit: DEFAULT_PERFORMANCE_CONFIG.serverResponseMs },
     { label: 'FCP', value: lab?.fcpMs ?? null, limit: DEFAULT_PERFORMANCE_CONFIG.fcpMs },
@@ -566,7 +593,7 @@ function PageSpeedScreen({ lab, psi, onBack }: { lab: LabLoad | null; psi: PageS
         </button>
       </div>
       <section className="card pad rings">
-        {PSI_CATEGORIES.map(({ id, label }) => <ScoreRing key={id} label={label} value={psi.result?.scores[id] ?? null} />)}
+        {PSI_CATEGORIES.map(({ id, label }) => <ScoreRing key={id} label={label} value={result?.scores[id] ?? null} />)}
       </section>
       <p className={`status-line${psi.error ? ' error' : ''}`} role="status">{psi.status}</p>
       <section className="card">
@@ -580,6 +607,18 @@ function PageSpeedScreen({ lab, psi, onBack }: { lab: LabLoad | null; psi: PageS
           ))}
         </dl>
       </section>
+      <section className="card">
+        <h2 className="card-title">Google Lighthouse metrics · {psi.strategy === 'mobile' ? 'Mobile' : 'Desktop'}</h2>
+        <dl className="kv lab">
+          {([
+            ['LCP', result?.metrics['lcpMs'] ?? null, false], ['CLS', result?.metrics['cls'] ?? null, true],
+            ['TBT', result?.metrics['tbtMs'] ?? null, false], ['FCP', result?.metrics['fcpMs'] ?? null, false],
+            ['Speed Index', result?.metrics['speedIndexMs'] ?? null, false], ['Server response', result?.metrics['serverResponseMs'] ?? null, false],
+          ] as const).map(([label, value, cls]) => <div key={label} className="kv-row"><dt>{label}</dt><dd>{formatGoogleMetric(value, cls)}</dd></div>)}
+          {result?.fieldInpMs !== null && result?.fieldInpMs !== undefined && <div className="kv-row"><dt>INP · real-user data</dt><dd>{formatGoogleMetric(result.fieldInpMs)}</dd></div>}
+        </dl>
+      </section>
+      <FindingsCard result={result} />
       <p className="footer small">Run test sends this page's URL to Google PageSpeed Insights. Lab measurements are not real-user field data.</p>
     </>
   );

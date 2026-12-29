@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeAxeResults } from '@yoginetwork/axe';
 import type { BrowserPerformanceEvidence } from '@yoginetwork/browser-dom';
 import { runPageAudit, runPageAuditDetailed } from '../src/audit/run-audit.js';
+import { TOTAL_CHECKS } from '../src/popup/popup.js';
 import type { PageCapture } from '../src/audit/page-capture.js';
 
 const URL = 'https://example.test/contact';
@@ -67,6 +68,7 @@ describe('runPageAudit', () => {
     expect(report.target.url).toBe(URL);
     expect(report.findings.every((finding) => PAGE_CATEGORIES.includes(finding.category))).toBe(true);
     expect(report.findings.filter((finding) => finding.category === 'accessibility')).toHaveLength(0);
+    expect(report.summary.rulesRegistered).toBe(TOTAL_CHECKS);
   });
 
   it('still completes when the page has no navigation timing', async () => {

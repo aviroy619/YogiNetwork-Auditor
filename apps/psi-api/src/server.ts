@@ -5,13 +5,14 @@ import { normalizePsi, type Strategy } from './normalize.js';
 import { quotaKeys, remaining, secondsUntilUtcMidnight } from './quota.js';
 import { BusyError, QuotaError, runCachedPsi } from './service.js';
 import { clientIp } from './proxy-ip.js';
+import { decideOrigin } from './origin.js';
 
 const port = Number(process.env['PORT'] ?? 8080);
 const apiKey = process.env['GOOGLE_PSI_API_KEY'];
 const configuredKey = typeof apiKey === 'string' && apiKey.length > 0 && !apiKey.startsWith('replace-with-');
-const origin = process.env['ALLOWED_ORIGIN'] ?? 'chrome-extension://replace-with-extension-id';
-const limits = { installation: Number(process.env['DAILY_INSTALLATION_LIMIT'] ?? 10), ip: Number(process.env['DAILY_IP_LIMIT'] ?? 30), global: Number(process.env['GLOBAL_DAILY_LIMIT'] ?? 10000) };
-const timeout = Number(process.env['PSI_TIMEOUT_MS'] ?? 60000);
+const configuredOrigins = process.env['ALLOWED_ORIGIN'] ?? 'chrome-extension://replace-with-extension-id';
+const limits = { installation: Number(process.env['DAILY_INSTALLATION_LIMIT'] ?? 10), ip: Number(process.env['DAILY_IP_LIMIT'] ?? 30), global: Number(process.env['GLOBAL_DAILY_LIMIT'] ?? 1000) };
+const timeout = Number(process.env['PSI_TIMEOUT_MS'] ?? 120000);
 const redis = createClient({ url: process.env['REDIS_URL'] ?? 'redis://127.0.0.1:6379' });
 redis.on('error', () => {});
 
@@ -32,11 +33,22 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   try { return JSON.parse(body); } catch { throw new Error('Invalid JSON body.'); }
 }
 
+function logGoogleFailure(error: unknown, strategy: Strategy, target: string, key: string): void {
+  const hostname = new URL(target).hostname;
+  const message = (error instanceof Error ? error.message : String(error)).replaceAll(key, '[redacted]').slice(0, 200);
+  const status = error instanceof Error && error.message.startsWith('Google PageSpeed returned HTTP ')
+    ? error.message.replace('Google PageSpeed returned ', '').replace('.', '')
+    : error instanceof Error ? error.name : 'Error';
+  console.error(`${status} strategy=${strategy} hostname=${hostname} message=${message}`);
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.url === '/health' && req.method === 'GET') { const ok = redis.isReady && configuredKey; send(res, ok ? 200 : 503, { ok }); return; }
   const requestOrigin = req.headers.origin;
-  if (requestOrigin !== origin) { send(res, 403, { error: 'Origin not allowed.' }); return; }
-  res.setHeader('access-control-allow-origin', origin);
+  const isQuotaGet = req.url === '/v1/quota' && req.method === 'GET';
+  const originDecision = decideOrigin({ configured: configuredOrigins, requestOrigin, requiresOrigin: !isQuotaGet });
+  if (!originDecision.allowed) { send(res, 403, { error: 'Origin not allowed.' }); return; }
+  if (originDecision.matchedOrigin) res.setHeader('access-control-allow-origin', originDecision.matchedOrigin);
   res.setHeader('vary', 'Origin');
   res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
   res.setHeader('access-control-allow-headers', 'content-type, x-installation-id');
@@ -67,7 +79,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   } catch (error) {
     if (error instanceof QuotaError) send(res, 429, { error: error.message, remaining: 0 });
     else if (error instanceof BusyError) send(res, 503, { error: error.message });
-    else send(res, 502, { error: error instanceof Error && error.name === 'TimeoutError' ? 'PageSpeed timed out.' : 'PageSpeed test failed.' });
+    else { logGoogleFailure(error, strategy, url, apiKey); send(res, 502, { error: error instanceof Error && error.name === 'TimeoutError' ? 'PageSpeed timed out.' : 'PageSpeed test failed.' }); }
   }
 }
 

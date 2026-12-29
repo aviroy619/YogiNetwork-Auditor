@@ -43,6 +43,15 @@ describe('PageSpeed cache and quota', () => {
     expect(result.cached).toBe(false);
     expect((await second).cached).toBe(true);
   });
+  it('waits through 90 polls for a shared result within the configured timeout', async () => {
+    const store = fakeStore(); let finish!: (value: PsiResult) => void; let waits = 0;
+    const first = runCachedPsi({ ...options(store), timeoutMs: 120000, run: () => new Promise((resolve) => { finish = resolve; }) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const second = runCachedPsi({ ...options(store), timeoutMs: 120000, keys: ['other', 'other-ip', 'global'], wait: async () => { waits += 1; if (waits === 90) finish(sample); } , run: async () => { throw new Error('duplicate run'); } });
+    await first;
+    expect((await second).cached).toBe(true);
+    expect(waits).toBe(90);
+  });
   it('refunds failed upstream requests', async () => {
     const store = fakeStore();
     await expect(runCachedPsi({ ...options(store), run: async () => { throw new Error('Google failed'); } })).rejects.toThrow('Google failed');

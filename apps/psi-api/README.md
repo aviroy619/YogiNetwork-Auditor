@@ -10,8 +10,8 @@ The Dockerfile uses the repository's pinned pnpm version and frozen lockfile, bu
 
 The existing public Caddy Swarm service `YN_STACK_rl-caddy` connects to `internal-caddy:80` over `proxy-overlay`. The existing `internal-caddy` container connects to both `proxy-overlay` and `dofollo-net`, so its new `http://api.yoginetwork.in` route can proxy to `yoginetwork-psi-api:8080`. Merge the examples into the existing files:
 
-- Public: `/opt/stacks/rabbitloader-saas/caddy/Caddyfile` — see `caddy-public.conf.example`.
-- Internal: `/opt/stacks/internal-caddy/caddy/Caddyfile` — see `caddy-internal.conf.example`.
+- Public: `/opt/websites/YogiNetwork-Auditor/caddy/Caddyfile` — see `caddy-public.conf.example`.
+- Internal: `/opt/websites/YogiNetwork-Auditor/caddy-internal/Caddyfile` — see `caddy-internal.conf.example`.
 
 The public site block deliberately has no `tls` directive. Confirm that this public Caddy instance can obtain and renew an automatic certificate for `api.yoginetwork.in` before applying the route. Do not reuse a certificate or secret for another domain. Both proxy read timeouts are 140 seconds, above the 120-second PSI timeout.
 
@@ -30,21 +30,21 @@ If Cloudflare is enabled later, `{remote_host}` becomes a Cloudflare edge IP. Co
 These commands assume the existing Git, Docker Engine, Compose plugin, public Caddy service, and internal Caddy container. They are for an operator to run after review; this repository does not deploy itself.
 
 ```sh
-git clone https://github.com/aviroy619/YogiNetwork-Auditor.git /opt/stacks/yoginetwork-auditor
-cd /opt/stacks/yoginetwork-auditor/apps/psi-api
+git clone https://github.com/aviroy619/YogiNetwork-Auditor.git /opt/websites/YogiNetwork-Auditor
+cd /opt/websites/YogiNetwork-Auditor/apps/psi-api
 cp .env.example .env
 chmod 600 .env
 sed -i 's|^ALLOWED_ORIGIN=.*|ALLOWED_ORIGIN=chrome-extension://lliiegbjdjmpepfdpcpcgnemmmjjkbcb|' .env
 ${EDITOR:-vi} .env
 docker inspect internal-caddy --format '{{with index .NetworkSettings.Networks "dofollo-net"}}{{.IPAddress}}{{end}}'
 docker network inspect dofollo-net --format '{{.Name}} {{.Driver}}'
-docker compose -f compose.yaml config --quiet
-docker compose -f compose.yaml build
+docker compose -p yoginetwork-psi -f compose.yaml config --quiet
+docker compose -p yoginetwork-psi -f compose.yaml build
 ```
 
 Enter the real Google key manually before starting; the checked-in value is intentionally a placeholder. For an existing checkout, run `git pull --ff-only` at its root instead of cloning. When the extension gets a Chrome Web Store ID, change only `ALLOWED_ORIGIN` in `.env`, then recreate the API container; no backend rebuild is needed.
 
-After the two Caddyfiles and TLS have been checked, start with `docker compose -f compose.yaml up -d`. Check `docker compose -f compose.yaml ps` and `curl -fsS https://api.yoginetwork.in/health`. There is no host loopback port for a direct host `curl`. Validate and reload each existing Caddy instance using its current stack management workflow; neither Caddy service is created or replaced by this Compose file.
+After the two Caddyfiles and TLS have been checked, start with `docker compose -p yoginetwork-psi -f compose.yaml up -d`. Check `docker compose -p yoginetwork-psi -f compose.yaml ps` and `curl -fsS https://api.yoginetwork.in/health`. There is no host loopback port for a direct host `curl`. Validate and reload each existing Caddy instance using its current stack management workflow; neither Caddy service is created or replaced by this Compose file.
 
 ## Data and quotas
 

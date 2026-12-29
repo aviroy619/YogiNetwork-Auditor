@@ -19,7 +19,8 @@ export async function runCachedPsi(input: { store: Store; url: string; strategy:
   const owner = randomUUID();
   const lock = await store.set(lockKey, owner, { NX: true, EX: Math.ceil(timeoutMs / 1000) + 10 });
   if (lock !== 'OK') {
-    for (let attempt = 0; attempt < 60; attempt += 1) {
+    const maxAttempts = Math.ceil(timeoutMs / 1000) + 10;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       await (input.wait ?? pause)(1000);
       const shared = await store.get(cacheKey);
       if (shared) return result(shared, true);

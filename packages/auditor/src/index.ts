@@ -8,48 +8,168 @@ import { createPerformanceEngine } from '@yoginetwork/rules-performance';
 import { createSchemaEngine } from '@yoginetwork/rules-schema';
 import { createTechnicalSeoEngine } from '@yoginetwork/rules-technical-seo';
 import { createTrackingEngine } from '@yoginetwork/rules-tracking';
+import type { AuditCategory } from '@yoginetwork/contracts';
 import type { AuditReport } from '@yoginetwork/contracts';
 
-export type AuditCategory = 'local-seo' | 'technical-seo' | 'structured-data' | 'performance' | 'accessibility' | 'analytics' | 'conversion';
-export interface AuditOptions { site?: boolean; maxPages?: number; browser?: boolean; categories?: readonly AuditCategory[]; signal?: AbortSignal; transport?: HttpTransport; dnsLookup?: DnsLookup; onProgress?: (event: unknown) => void; }
-export interface AuditResult { report: AuditReport; limitations: string[]; }
+export type { AuditCategory };
 
-function engineFor(): AuditEngine {
+export interface AuditOptions {
+  site?: boolean;
+  maxPages?: number;
+  browser?: boolean;
+  categories?: readonly AuditCategory[];
+  signal?: AbortSignal;
+  transport?: HttpTransport;
+  dnsLookup?: DnsLookup;
+  onProgress?: (event: unknown) => void;
+}
+
+export interface AuditResult {
+  report: AuditReport;
+  limitations: string[];
+  pagesAudited: number;
+}
+
+function createEngine(): AuditEngine {
   const engine = new AuditEngine();
-  for (const factory of [createLocalSeoEngine, createTechnicalSeoEngine, createSchemaEngine, createPerformanceEngine, createAccessibilityEngine, createTrackingEngine, createConversionEngine]) engine.registerAll(factory().registry.list());
+  const factories = [
+    createLocalSeoEngine,
+    createTechnicalSeoEngine,
+    createSchemaEngine,
+    createPerformanceEngine,
+    createAccessibilityEngine,
+    createTrackingEngine,
+    createConversionEngine,
+  ];
+
+  for (const factory of factories) {
+    engine.registerAll(factory().registry.list());
+  }
   return engine;
 }
 
-const successful = (status: string): boolean => status === 'ok' || status === 'redirected';
+function isSuccessful(status: string): boolean {
+  return status === 'ok' || status === 'redirected';
+}
+
+function requestedCategories(categories: readonly AuditCategory[] | undefined): AuditCategory[] {
+  const all: AuditCategory[] = [
+    'local-seo',
+    'technical-seo',
+    'structured-data',
+    'performance',
+    'accessibility',
+    'analytics',
+    'conversion',
+  ];
+  return categories === undefined || categories.length === 0 ? all : [...categories];
+}
+
+function isAxeFailure(page: { viewports: readonly { axe?: { status?: string } }[] }): boolean {
+  return page.viewports.some((viewport) => viewport.axe?.status === 'failed');
+}
+
+function browserError(error: unknown): Error | null {
+  if (!(error instanceof Error)) {
+    return null;
+  }
+  if (/browser executable|executable doesn't exist|executable path/i.test(error.message)) {
+    return new Error(`${error.message} Run: npx playwright install chromium`);
+  }
+  const code = (error as Error & { code?: string }).code;
+  if (code === 'ERR_MODULE_NOT_FOUND') {
+    return new Error('Playwright is required for --browser. Run: npm install -D playwright && npx playwright install chromium');
+  }
+  return null;
+}
 
 export async function auditSite(url: string, options: AuditOptions = {}): Promise<AuditResult> {
-  if (!options.browser && options.categories?.length === 1 && options.categories[0] === 'accessibility') throw new Error('Accessibility checks need --browser.');
+  const categories = requestedCategories(options.categories);
+  if (!options.browser && categories.length === 1 && categories[0] === 'accessibility') {
+    throw new Error('Accessibility checks need --browser.');
+  }
+
   const maxPages = options.maxPages ?? 100;
-  const crawl = await new Crawler({ transport: options.transport, dnsLookup: options.dnsLookup }).crawl(url, { mode: options.site ? 'site' : 'single', maxPages, signal: options.signal, onProgress: options.onProgress });
-  const first = crawl.pages[0];
-  if (!crawl.pages.some((page) => successful(page.status))) throw new Error(`Crawl failed: first page status ${first?.status ?? 'unknown'}${first?.error ? `: ${first.error}` : ''}`);
-  const failed = crawl.pages.filter((page) => !successful(page.status)).length;
-  const limitations: string[] = failed || crawl.status === 'partial' ? [`Crawl was partial: ${crawl.pages.length - failed} of ${crawl.pages.length} pages succeeded.`] : [];
+  const crawler = new Crawler({ transport: options.transport, dnsLookup: options.dnsLookup });
+  const crawl = await crawler.crawl(url, {
+    mode: options.site ? 'site' : 'single',
+    maxPages,
+    signal: options.signal,
+    onProgress: options.onProgress,
+  });
+
+  if (crawl.status === 'cancelled' || options.signal?.aborted) {
+    throw new Error('Audit cancelled.');
+  }
+
+  const firstPage = crawl.pages[0];
+  if (!crawl.pages.some((page) => isSuccessful(page.status))) {
+    throw new Error(`Crawl failed: first page status ${firstPage?.status ?? 'unknown'}${firstPage?.error ? `: ${firstPage.error}` : ''}`);
+  }
+
+  const failedPages = crawl.pages.filter((page) => !isSuccessful(page.status)).length;
+  const limitations: string[] = [];
+  if (crawl.status === 'partial' || failedPages > 0) {
+    limitations.push(`Crawl was partial: ${crawl.pages.length - failedPages} of ${crawl.pages.length} pages succeeded.`);
+  }
+  if (!options.browser) {
+    limitations.push('Accessibility and measured performance were not checked. Use --browser.');
+  }
+
   const crawlData = collectHtmlEvidence(crawl).auditData;
-  let data: Record<string, unknown> = { technicalSeo: crawlData.technicalSeo, localSeo: crawlData.localSeo, schema: crawlData.schema };
+  let data: Record<string, unknown> = { ...crawlData };
+  let pagesAudited = crawl.pages.filter((page) => isSuccessful(page.status)).length;
+
   if (options.browser) {
     try {
       const browser = await import('@yoginetwork/browser');
       const { runAxeOnPage } = await import('@yoginetwork/axe/node');
       const targets = browser.selectBrowserAuditTargets(crawl, { maxPages: Math.min(maxPages, 5) });
-      const rendered = await browser.runBrowserAudit({ targets, maxPages: targets.length, axe: { enabled: true }, signal: options.signal }, { runAxe: runAxeOnPage });
-      if (rendered.auditData === null) throw new Error(`Browser audit returned no data: ${rendered.pages[0]?.error ?? 'unknown error'}`);
-      data = { ...data, conversion: rendered.auditData.conversion, tracking: rendered.auditData.tracking, performance: rendered.auditData.performance, accessibility: { pages: rendered.pages.map((page) => ({ status: 'audited', url: page.finalUrl, axe: page.viewports[0]?.axe?.results ?? null })) } };
-      limitations.push(`Rendered ${rendered.pages.filter((page) => page.status === 'audited').length} of ${crawl.pages.length} crawled pages.`);
-      for (const page of rendered.pages.filter((entry) => entry.viewports.some((viewport) => viewport.axe?.status === 'failed'))) limitations.push(`Accessibility failed for ${page.finalUrl || page.url}.`);
+      const rendered = await browser.runBrowserAudit(
+        { targets, maxPages: targets.length, axe: { enabled: true }, signal: options.signal },
+        { runAxe: runAxeOnPage },
+      );
+      if (rendered.status === 'cancelled' || options.signal?.aborted) {
+        throw new Error('Audit cancelled.');
+      }
+      if (rendered.auditData === null) {
+        throw new Error(`Browser audit returned no data: ${rendered.pages[0]?.error ?? 'unknown error'}`);
+      }
+
+      data = {
+        technicalSeo: crawlData.technicalSeo,
+        localSeo: crawlData.localSeo,
+        schema: crawlData.schema,
+        conversion: rendered.auditData.conversion,
+        tracking: rendered.auditData.tracking,
+        performance: rendered.auditData.performance,
+        accessibility: {
+          pages: rendered.pages
+            .filter((page) => page.status === 'audited')
+            .map((page) => ({ url: page.finalUrl, axe: page.viewports[0]?.axe?.results ?? null })),
+        },
+      };
+      pagesAudited = rendered.pages.filter((page) => page.status === 'audited').length;
+      limitations.push(`Rendered ${pagesAudited} of ${crawl.pages.length} crawled pages.`);
+      for (const page of rendered.pages.filter(isAxeFailure)) {
+        limitations.push(`Accessibility failed for ${page.finalUrl || page.url}.`);
+      }
       limitations.push(...rendered.limitations);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (/playwright|ERR_MODULE_NOT_FOUND/i.test(message)) throw new Error('Playwright is required for --browser. Run: npm install -D playwright && npx playwright install chromium');
-      if (/browser executable|executable doesn't exist|chromium/i.test(message)) throw new Error(`${message} Run: npx playwright install chromium`);
-      throw error;
+      if (error instanceof Error && error.message === 'Audit cancelled.') {
+        throw error;
+      }
+      throw browserError(error) ?? error;
     }
   }
-  const selected = options.browser ? options.categories : options.categories?.filter((category) => category !== 'accessibility');
-  return { report: await engineFor().run({ target: { url }, data, options: { categories: selected } }), limitations };
+
+  const selectedCategories = options.browser
+    ? categories
+    : categories.filter((category) => category !== 'accessibility');
+  const report = await createEngine().run({
+    target: { url },
+    data,
+    options: { categories: selectedCategories },
+  });
+  return { report, limitations, pagesAudited };
 }

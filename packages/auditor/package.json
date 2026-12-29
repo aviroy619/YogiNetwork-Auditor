@@ -16,9 +16,9 @@
   "files": ["dist", "README.md", "LICENSE"],
   "publishConfig": { "access": "public" },
   "engines": { "node": ">=20" },
-  "scripts": { "build": "node scripts/build.mjs", "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json", "test": "vitest run" },
+  "scripts": { "build": "node scripts/build.mjs", "prepack": "node scripts/build.mjs", "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json", "test": "vitest run" },
   "dependencies": { "cheerio": "^1.0.0", "axe-core": "^4.10.0" },
   "peerDependencies": { "playwright": "^1.50.0" },
   "peerDependenciesMeta": { "playwright": { "optional": true } },
-  "devDependencies": { "@yoginetwork/axe": "workspace:*", "@yoginetwork/browser": "workspace:*", "@yoginetwork/collector-html": "workspace:*", "@yoginetwork/core": "workspace:*", "@yoginetwork/crawler": "workspace:*", "@yoginetwork/reporting": "workspace:*", "@yoginetwork/rules-accessibility": "workspace:*", "@yoginetwork/rules-conversion": "workspace:*", "@yoginetwork/rules-local-seo": "workspace:*", "@yoginetwork/rules-performance": "workspace:*", "@yoginetwork/rules-schema": "workspace:*", "@yoginetwork/rules-technical-seo": "workspace:*", "@yoginetwork/rules-tracking": "workspace:*", "esbuild": "^0.25.0", "playwright": "^1.50.0", "typescript": "^5.9.3", "vitest": "^3.2.4" }
+  "devDependencies": { "@yoginetwork/axe": "workspace:*", "@yoginetwork/browser": "workspace:*", "@yoginetwork/collector-html": "workspace:*", "@yoginetwork/contracts": "workspace:*", "@yoginetwork/core": "workspace:*", "@yoginetwork/crawler": "workspace:*", "@yoginetwork/reporting": "workspace:*", "@yoginetwork/rules-accessibility": "workspace:*", "@yoginetwork/rules-conversion": "workspace:*", "@yoginetwork/rules-local-seo": "workspace:*", "@yoginetwork/rules-performance": "workspace:*", "@yoginetwork/rules-schema": "workspace:*", "@yoginetwork/rules-technical-seo": "workspace:*", "@yoginetwork/rules-tracking": "workspace:*", "esbuild": "^0.25.0", "playwright": "^1.50.0", "typescript": "^5.9.3", "vitest": "^3.2.4" }
 }

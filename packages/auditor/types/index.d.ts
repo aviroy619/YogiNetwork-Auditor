@@ -1,5 +1,5 @@
 export type AuditCategory = 'local-seo' | 'technical-seo' | 'structured-data' | 'performance' | 'accessibility' | 'analytics' | 'conversion';
-export type Severity = 'critical' | 'high' | 'medium' | 'low';
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 export type EvidenceType = 'html' | 'attribute' | 'text' | 'header' | 'metric' | 'reference' | 'other';
 export interface FindingEvidence { type: EvidenceType; value: unknown; source?: string; [key: string]: unknown; }
 export interface AuditFinding { id: string; ruleId: string; title: string; description: string; recommendation?: string; location?: string; severity: Severity | string; [key: string]: unknown; }

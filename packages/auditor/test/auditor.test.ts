@@ -19,7 +19,7 @@ describe('auditor CLI contract', () => {
     const transport = { request: async (request: { url: string }) => ({ url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }) };
     const result = await auditSite('https://example.test/', { transport, dnsLookup: async () => ['93.184.216.34'] });
     expect(result.report).toBeDefined();
-    expect(result.limitations.join(' ')).toContain('accessibility and measured performance were not checked');
+    expect(result.limitations.join(' ')).toContain('Accessibility and measured performance were not checked');
     expect(new Set(result.report.findings.map((finding: { id: string }) => finding.id)).size).toBe(result.report.findings.length);
   });
 
@@ -85,5 +85,44 @@ describe('auditor CLI contract', () => {
     expect(code).toBe(0);
     expect(output.join('')).toContain('1 of 2 pages could not be fetched.');
     expect(output.join('')).not.toContain('Crawl was partial');
+  });
+
+  it('renders text, Markdown, and JSON formats with the requested metadata', async () => {
+    const body = new TextEncoder().encode('<!doctype html><html><head><title>Example</title></head><body><img src="/hero.jpg" alt=""></body></html>');
+    const transport = { request: async (request: { url: string }) => ({ url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }) };
+    const run = async (format: string): Promise<string> => {
+      const output: string[] = [];
+      await runCli(['example.test', '--format', format], { stdout: { write: (text) => { output.push(text); } }, stderr: { write: () => true }, transport, dnsLookup: async () => ['93.184.216.34'] });
+      return output.join('');
+    };
+    expect(await run('text')).toMatch(/\[(medium|high)\]/);
+    expect(await run('md')).toContain('## Limitations');
+    const json = JSON.parse(await run('json')) as { limitations: string[]; pagesAudited: number };
+    expect(json.limitations).toBeDefined();
+    expect(json.pagesAudited).toBe(1);
+  });
+
+  it('--help and --version succeed, while bad format and failed sites exit 2', async () => {
+    const output: string[] = [];
+    const errors: string[] = [];
+    const streams = { stdout: { write: (text: string) => { output.push(text); } }, stderr: { write: (text: string) => { errors.push(text); } } };
+    expect(await runCli(['--help'], streams)).toBe(0);
+    expect(await runCli(['--version'], streams)).toBe(0);
+    expect(output.join('')).toContain('0.1.0');
+    expect(await runCli(['example.test', '--format', 'bad'], streams)).toBe(2);
+    expect(await runCli(['example.test'], { ...streams, transport: { request: async (request: { url: string }) => ({ url: request.url, statusCode: 500, headers: {}, body: new Uint8Array(), ttfbMs: 1 }) }, dnsLookup: async () => ['93.184.216.216'] })).toBe(2);
+    expect(errors.join('')).toContain('Invalid --format');
+  });
+
+  it('--fail-on low returns 1 and category filtering works', async () => {
+    const body = new TextEncoder().encode('<!doctype html><html><head></head><body><img src="/hero.jpg" alt=""></body></html>');
+    const transport = { request: async (request: { url: string }) => ({ url: request.url, statusCode: 200, headers: { 'content-type': 'text/html' }, body, ttfbMs: 1 }) };
+    const output: string[] = [];
+    const options = { stdout: { write: (text: string) => { output.push(text); } }, stderr: { write: () => true }, transport, dnsLookup: async () => ['93.184.216.34'] };
+    expect(await runCli(['example.test', '--fail-on', 'low'], options)).toBe(1);
+    const result = await auditSite('https://example.test/', { categories: ['technical-seo'], transport, dnsLookup: async () => ['93.184.216.34'] });
+    expect(result.report.results?.every((entry) => (entry as { category?: string }).category === 'technical-seo' || (entry as { skipped?: boolean }).skipped)).toBe(true);
+    const all = await auditSite('https://example.test/', { transport, dnsLookup: async () => ['93.184.216.34'] });
+    expect(all.report.results?.filter((entry) => (entry as { category?: string }).category === 'accessibility').every((entry) => (entry as { skipped?: boolean }).skipped)).toBe(true);
   });
 });

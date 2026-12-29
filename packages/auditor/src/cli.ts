@@ -6,6 +6,10 @@ import { auditSite, type AuditCategory, type AuditResult } from './index.js';
 
 declare const __PACKAGE_VERSION__: string;
 
+export interface OutputStream {
+  write(text: string): unknown;
+}
+
 const categories: readonly AuditCategory[] = ['local-seo', 'technical-seo', 'structured-data', 'performance', 'accessibility', 'analytics', 'conversion'];
 const severityRank: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
 
@@ -38,9 +42,12 @@ function normalizeUrl(input: string): string {
 
 function progressLine(event: unknown): string {
   if (typeof event !== 'object' || event === null) {
-    return 'Progress: auditing';
+    return '';
   }
-  const value = event as { crawled?: number; discovered?: number; page?: { finalUrl?: string; url?: string }; url?: string };
+  const value = event as { type?: string; crawled?: number; discovered?: number; page?: { finalUrl?: string; url?: string }; url?: string };
+  if (value.type !== 'page') {
+    return '';
+  }
   const current = value.crawled ?? 0;
   const total = value.discovered ?? 0;
   const url = value.page?.finalUrl ?? value.page?.url ?? value.url ?? 'site';
@@ -65,7 +72,7 @@ function textReport(result: AuditResult, url: string): string {
     const recommendation = withoutManualNote(first.recommendation ?? '');
     const rule = first.ruleId;
     lines.push('', rule);
-    lines.push(`${first.title}${entries.length > 1 ? ` (x${entries.length})` : ''}`);
+    lines.push(`[${first.severity}] ${first.title}${entries.length > 1 ? ` (x${entries.length})` : ''}`);
     if (recommendation) lines.push(recommendation);
     const items = distinctAffectedItems(entries).slice(0, 5);
     for (const item of items) lines.push(`- ${item}`);
@@ -112,7 +119,7 @@ function helpText(): string {
 
 export async function runCli(
   argv: readonly string[],
-  streams: { stdout?: NodeJS.WritableStream; stderr?: NodeJS.WritableStream; transport?: HttpTransport; dnsLookup?: DnsLookup } = {},
+  streams: { stdout?: OutputStream; stderr?: OutputStream; transport?: HttpTransport; dnsLookup?: DnsLookup } = {},
 ): Promise<number> {
   const stdout = streams.stdout ?? process.stdout;
   const stderr = streams.stderr ?? process.stderr;
@@ -156,7 +163,10 @@ export async function runCli(
       signal: controller.signal,
       transport: streams.transport,
       dnsLookup: streams.dnsLookup,
-      onProgress: (event) => stderr.write(`${progressLine(event)}\n`),
+      onProgress: (event) => {
+        const line = progressLine(event);
+        if (line) stderr.write(`${line}\n`);
+      },
     });
     const output = parsed.values.format === 'json'
       ? JSON.stringify({ ...JSON.parse(renderJsonReport(result.report)), limitations: result.limitations, pagesAudited: result.pagesAudited }, null, 2)

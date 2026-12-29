@@ -1,0 +1,21 @@
+{
+  "name": "@yoginetwork/auditor-mcp",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "ISC",
+  "engines": { "node": ">=20" },
+  "bin": { "yogi-audit-mcp": "dist/index.js" },
+  "files": ["dist", "README.md", "LICENSE"],
+  "publishConfig": { "access": "public" },
+  "homepage": "https://yoginetwork.in",
+  "author": "Yogi Network (https://yoginetwork.in)",
+  "repository": { "type": "git", "url": "git+https://github.com/aviroy619/YogiNetwork-Auditor.git", "directory": "apps/mcp-server" },
+  "bugs": "https://github.com/aviroy619/YogiNetwork-Auditor/issues",
+  "keywords": ["mcp", "mcp-server", "seo-audit", "local-seo", "website-audit", "accessibility"],
+  "scripts": { "build": "tsc -p tsconfig.json", "prepack": "tsc -p tsconfig.json", "typecheck": "tsc -p tsconfig.typecheck.json", "test": "vitest run" },
+  "dependencies": { "@yoginetwork/auditor": "workspace:^", "@modelcontextprotocol/server": "^2.6.0", "zod": "^4.2.0" },
+  "peerDependencies": { "playwright": "^1.50.0" },
+  "peerDependenciesMeta": { "playwright": { "optional": true } },
+  "devDependencies": { "@modelcontextprotocol/client": "^2.6.0", "@types/node": "^22", "typescript": "^5.9.3", "vitest": "^3.2.4" }
+}

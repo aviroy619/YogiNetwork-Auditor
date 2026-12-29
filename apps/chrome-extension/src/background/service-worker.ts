@@ -1,6 +1,7 @@
 import { collectAxeFromTab } from '../audit/axe-in-tab.js';
 import { collectDomFromTab } from '../audit/collect-dom.js';
 import { runPageAuditDetailed } from '../audit/run-audit.js';
+import { summarizeTracking } from '../report/tracking-summary.js';
 import {
   isAuditableUrl,
   isRunAuditRequest,
@@ -34,7 +35,13 @@ async function runAuditForTab(tabId: number): Promise<AuditResponse> {
       try { return /(^|\.)(facebook|instagram|linkedin|x|twitter|youtube|pinterest|tiktok)\.com$/i.test(new URL(link.resolvedUrl ?? dom.url).hostname); }
       catch { return false; }
     }).map((link) => link.resolvedUrl ?? '').filter(Boolean).slice(0, 20);
-    return { ok: true, report: result.report, localBusinessApplicable: result.localBusinessApplicable, discovery: {
+    const lab = {
+      ttfbMs: dom.performance.navigation?.ttfbMs ?? null,
+      fcpMs: dom.performance.paint.firstContentfulPaintMs ?? null,
+      lcpMs: dom.performance.lcpMs ?? null,
+    };
+    return { ok: true, report: result.report, localBusinessApplicable: result.localBusinessApplicable, lab, cacheHeadersUnavailable: result.cacheHeadersUnavailable, discovery: {
+      tracking: summarizeTracking(result.trackingTags, dom.renderedHtml),
       business: { names: [...dom.business.names], addresses: [...dom.business.addresses], phones: [...dom.business.phones], emails: [...dom.business.emails], hours: [...dom.business.hoursRaw], maps: [...dom.business.mapsLinks], social },
       schema: { types: [...dom.structuredData.types], entities: result.schemaEntities.slice(0, 50), syntaxErrors: result.schemaSyntaxErrors, jsonLdParseErrors: dom.structuredData.jsonLdParseErrors, microdataScopes: dom.structuredData.microdataScopes, rdfaScopes: dom.structuredData.rdfaScopes },
     } };

@@ -49,6 +49,15 @@ describe('performance.missing-caching', () => {
     }))).toEqual([]);
   });
 
+  it('never reports resources whose headers were not read', async () => {
+    expect(await findingsFor(missingCachingRule, pageOnly({
+      resources: [makeResource({ cacheControl: null, headersRead: false })],
+    }))).toEqual([]);
+    expect(await findingsFor(missingCachingRule, pageOnly({
+      resources: [makeResource({ cacheControl: null, headersRead: null })],
+    }))).toEqual([]);
+  });
+
   it('does not apply to documents', async () => {
     const findings = await findingsFor(missingCachingRule, pageOnly({
       resources: [makeResource({ type: 'document', cacheControl: null })],

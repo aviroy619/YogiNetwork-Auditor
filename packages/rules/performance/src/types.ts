@@ -55,8 +55,13 @@ export interface ResourceEvidence {
   contentType?: string | null;
   /** Normalised Content-Encoding header ("" or "identity" = none). */
   contentEncoding?: string | null;
-  /** Raw Cache-Control header. */
+  /** Raw Cache-Control header. null = headers were read and the header is absent. */
   cacheControl?: string | null;
+  /**
+   * True only when the collector actually read this response's headers. Resource Timing data,
+   * cross-origin and opaque responses cannot expose headers: those stay false or unset.
+   */
+  headersRead?: boolean | null;
   thirdParty?: boolean | null;
   durationMs?: number | null;
   /** Image natural size and rendered CSS size. */

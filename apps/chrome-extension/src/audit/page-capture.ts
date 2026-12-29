@@ -87,6 +87,8 @@ export function buildPagePerformance(capture: PageCapture): PagePerformanceEvide
     contentType: null,
     contentEncoding: null,
     cacheControl: null,
+    // Resource Timing never exposes response headers, so Cache-Control is unknown here.
+    headersRead: false,
     thirdParty: resource.thirdParty,
     durationMs: resource.durationMs,
     naturalWidth: null,

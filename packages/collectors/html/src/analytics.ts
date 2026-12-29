@@ -1,5 +1,5 @@
 import type { CheerioAPI } from 'cheerio';
-import type { TrackingTagEvidence } from '@yoginetwork/rules-tracking';
+import type { ScriptSampleEvidence, TrackingTagEvidence } from '@yoginetwork/rules-tracking';
 import type { AnalyticsScriptEvidence } from './types.js';
 import { describeSelector } from './text.js';
 
@@ -7,6 +7,8 @@ export interface AnalyticsExtraction {
   tags: TrackingTagEvidence[];
   scripts: AnalyticsScriptEvidence[];
   inlineSamples: string[];
+  /** The same inline samples with the script they came from. Script source, never a payload. */
+  inlineScripts: ScriptSampleEvidence[];
 }
 
 interface Pattern {
@@ -98,6 +100,7 @@ export function extractAnalytics($: CheerioAPI, pageOrigin: string): AnalyticsEx
   const tags: TrackingTagEvidence[] = [];
   const scripts: AnalyticsScriptEvidence[] = [];
   const inlineSamples: string[] = [];
+  const inlineScripts: ScriptSampleEvidence[] = [];
   const seen = new Set<string>();
 
   $('script').each((index, element) => {
@@ -134,7 +137,9 @@ export function extractAnalytics($: CheerioAPI, pageOrigin: string): AnalyticsEx
     }
 
     if (inline && code.trim() !== '' && provider !== null && inlineSamples.length < 5) {
-      inlineSamples.push(code.trim().slice(0, 2000));
+      const text = code.trim().slice(0, 2000);
+      inlineSamples.push(text);
+      inlineScripts.push({ source: selector === 'script' ? `inline script ${index + 1}` : `${selector} (inline script ${index + 1})`, text });
     }
 
     if (src !== null && src !== '') {
@@ -150,5 +155,5 @@ export function extractAnalytics($: CheerioAPI, pageOrigin: string): AnalyticsEx
   });
 
   void pageOrigin;
-  return { tags, scripts, inlineSamples };
+  return { tags, scripts, inlineSamples, inlineScripts };
 }

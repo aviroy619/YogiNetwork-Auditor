@@ -58,14 +58,28 @@ export interface ObservedEventEvidence {
   provider?: string | null;
 }
 
+export interface ScriptSampleEvidence {
+  /** Script id/selector or position, e.g. "script#wa-config" or "inline script 3". */
+  source: string;
+  text: string;
+}
+
 /** Tracking evidence for one page. */
 export interface PageTrackingEvidence {
   url: string;
   tags?: readonly TrackingTagEvidence[] | null;
   requests?: readonly NetworkObservation[] | null;
   consent?: ConsentEvidence | null;
-  /** Inline payload snippets for PII scanning (raw values are never reported). */
+  /**
+   * Outgoing tracking payloads for PII scanning: dataLayer pushes or gtag event parameters
+   * actually sent. Never inline script source. Raw values are never reported.
+   */
   payloadSamples?: readonly string[] | null;
+  /**
+   * Inline script source next to tracking code. Not a payload: a value here was not observed
+   * being sent. `source` names the script (selector or position).
+   */
+  scriptSamples?: readonly ScriptSampleEvidence[] | null;
   /** Observed pageview events (duplicate detection). */
   pageviewCount?: number | null;
   conversionEvents?: readonly ObservedEventEvidence[] | null;

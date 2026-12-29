@@ -52,6 +52,7 @@ export function makeResource(overrides: Partial<ResourceEvidence> = {}): Resourc
     contentType: 'application/javascript',
     contentEncoding: 'br',
     cacheControl: 'public, max-age=31536000, immutable',
+    headersRead: true,
     durationMs: 80,
     thirdParty: false,
     ...overrides,

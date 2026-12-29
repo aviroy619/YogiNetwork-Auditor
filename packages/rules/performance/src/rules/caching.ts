@@ -1,7 +1,7 @@
 import type { AuditRule, FindingInput } from '@yoginetwork/contracts';
 import type { PerformanceConfig } from '../config.js';
 import { getPerformanceData } from '../input.js';
-import { hasNoStore, isStaticResource, parseCacheLifetimeSeconds } from '../resource-helpers.js';
+import { cacheHeadersReadable, hasNoStore, isStaticResource, parseCacheLifetimeSeconds } from '../resource-helpers.js';
 import {
   MANUAL_NOTE,
   attributeEvidence,
@@ -14,7 +14,7 @@ import {
 export const missingCachingRule: AuditRule = {
   id: 'performance.missing-caching',
   title: 'Missing caching headers on static resources',
-  description: 'Static assets should declare a Cache-Control policy. Intentional no-store is respected.',
+  description: 'Static assets should declare a Cache-Control policy. Intentional no-store is respected. Only resources whose response headers were actually read are judged.',
   category: 'performance',
   defaultSeverity: 'low',
   tags: ['performance', 'caching'],
@@ -29,7 +29,8 @@ export const missingCachingRule: AuditRule = {
         continue;
       }
       page.resources.forEach((resource, index) => {
-        if (!isStaticResource(resource)) {
+        // Headers not read (Resource Timing, cross-origin, opaque, no response): unavailable, never a finding.
+        if (!isStaticResource(resource) || !cacheHeadersReadable(resource)) {
           return;
         }
         const cacheControl = resource.cacheControl;

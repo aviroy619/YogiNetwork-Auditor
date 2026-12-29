@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import postcss from 'postcss';
 import tailwindcss from '@tailwindcss/postcss';
 import { readFile, writeFile } from 'node:fs/promises';
-import { Resvg } from '@resvg/resvg-js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -35,16 +34,8 @@ await build({
 await cp(join(root, 'manifest.json'), join(dist, 'manifest.json'));
 await mkdir(join(dist, 'popup'), { recursive: true });
 
-// Render toolbar icons from the same transparent SVG used by the popup.
-await mkdir(join(dist, 'icons'), { recursive: true });
-await cp(join(root, 'icon-source', 'local-business.svg'), join(dist, 'icons', 'local-business.svg'));
-const iconSvg = await readFile(join(root, 'icon-source', 'local-business.svg'));
-for (const size of [16, 48, 128]) {
-  const source = join(root, 'icon-source', `icon-${size}.png`);
-  const png = new Resvg(iconSvg, { fitTo: { mode: 'width', value: size } }).render().asPng();
-  await writeFile(source, png);
-  await cp(source, join(dist, 'icons', `icon-${size}.png`));
-}
+// Toolbar and store icons are prebuilt transparent PNGs; copied as-is to the paths the manifest names.
+await cp(join(root, 'assets', 'icon', 'auditor-icons', 'extension'), join(dist, 'assets', 'icon', 'auditor-icons', 'extension'), { recursive: true });
 await cp(join(root, 'src/popup/popup.html'), join(dist, 'popup/popup.html'));
 const css = await readFile(join(root, 'src/popup/popup.css'), 'utf8');
 const compiledCss = await postcss([tailwindcss()]).process(css, { from: join(root, 'src/popup/popup.css') });

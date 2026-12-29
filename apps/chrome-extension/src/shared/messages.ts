@@ -1,5 +1,6 @@
 import type { AuditReport } from '@yoginetwork/contracts';
 import type { SchemaEntity, SchemaSyntaxError } from '@yoginetwork/rules-schema';
+import type { TrackingProviderSummary } from '../report/tracking-summary.js';
 
 /** Message type sent from the popup to the service worker. */
 export const RUN_AUDIT_MESSAGE = 'run-audit';
@@ -12,10 +13,23 @@ export interface RunAuditRequest {
 export interface PageDiscovery {
   business: { names: string[]; addresses: string[]; phones: string[]; emails: string[]; hours: string[]; maps: string[]; social: string[]; };
   schema: { types: string[]; entities: readonly SchemaEntity[]; syntaxErrors: readonly SchemaSyntaxError[]; jsonLdParseErrors: number; microdataScopes: number; rdfaScopes: number; };
+  /** Detected analytics/tracking providers. Optional: audits saved before this field existed lack it. */
+  tracking?: TrackingProviderSummary[];
+}
+
+/** The auditor's own lab timings for the single page load it measured. Null when not measured. */
+export interface LabLoad {
+  ttfbMs: number | null;
+  fcpMs: number | null;
+  lcpMs: number | null;
 }
 
 export type AuditResponse =
-  | { ok: true; report: AuditReport; localBusinessApplicable: boolean; discovery?: PageDiscovery }
+  | {
+    ok: true; report: AuditReport; localBusinessApplicable: boolean; discovery?: PageDiscovery; lab?: LabLoad;
+    /** Static resources whose Cache-Control could not be read (not a finding, no severity). */
+    cacheHeadersUnavailable?: number;
+  }
   | { ok: false; error: string };
 
 export function isRunAuditRequest(value: unknown): value is RunAuditRequest {

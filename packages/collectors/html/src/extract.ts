@@ -395,6 +395,8 @@ export function extractPage(page: CrawlPage, options: PageExtractionOptions): Ht
     contentType: null,
     contentEncoding: null,
     cacheControl: null,
+    // Static HTML lists sub-resources but never fetches them, so their headers are unknown.
+    headersRead: false,
     durationMs: null,
   }));
 
@@ -491,7 +493,10 @@ export function extractPage(page: CrawlPage, options: PageExtractionOptions): Ht
     tracking: {
       url: page.url,
       tags: analytics.tags,
-      payloadSamples: analytics.inlineSamples,
+      // Static HTML sees no outgoing payloads; inline script source is kept apart so a number in
+      // page config (e.g. a WhatsApp button) is never mistaken for data sent to tracking.
+      payloadSamples: null,
+      scriptSamples: analytics.inlineScripts,
       consent: undefined,
       pageviewCount: undefined,
     },

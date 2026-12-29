@@ -16,6 +16,16 @@ export function isStaticResource(resource: ResourceEvidence): boolean {
     || resource.type === 'media';
 }
 
+/** True only when the collector actually read the resource's response headers. */
+export function cacheHeadersReadable(resource: ResourceEvidence): boolean {
+  return resource.headersRead === true;
+}
+
+/** Static resources whose Cache-Control could not be checked because their headers were not readable. */
+export function countUnreadableCacheHeaders(resources: readonly ResourceEvidence[] | null | undefined): number {
+  return (resources ?? []).filter((resource) => isStaticResource(resource) && !cacheHeadersReadable(resource)).length;
+}
+
 /**
  * Compressibility by content type. Fonts/images/media are already compressed
  * and are deliberately excluded to avoid false positives.

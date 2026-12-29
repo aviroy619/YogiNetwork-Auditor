@@ -3,10 +3,10 @@ import type { AuditReport } from '@yoginetwork/contracts';
 import { collectHtmlEvidence } from '@yoginetwork/collector-html';
 import { createAccessibilityEngine, type AxeResultsEvidence } from '@yoginetwork/rules-accessibility';
 import { createLocalSeoEngine, extractLocalBusinessNodes, type LocalSeoPage } from '@yoginetwork/rules-local-seo';
-import { createPerformanceEngine } from '@yoginetwork/rules-performance';
+import { countUnreadableCacheHeaders, createPerformanceEngine } from '@yoginetwork/rules-performance';
 import { createSchemaEngine, type SchemaEntity, type SchemaSyntaxError } from '@yoginetwork/rules-schema';
 import { createTechnicalSeoEngine } from '@yoginetwork/rules-technical-seo';
-import { createTrackingEngine } from '@yoginetwork/rules-tracking';
+import { createTrackingEngine, type TrackingTagEvidence } from '@yoginetwork/rules-tracking';
 import { buildPagePerformance, createRenderedPageReport, type PageCapture } from './page-capture.js';
 import { invalidEmailLinkRule } from './email-link-rule.js';
 
@@ -62,6 +62,10 @@ export interface PageAuditResult {
   localBusinessApplicable: boolean;
   schemaEntities: readonly SchemaEntity[];
   schemaSyntaxErrors: readonly SchemaSyntaxError[];
+  /** Tracking tags detected in the page HTML. */
+  trackingTags: readonly TrackingTagEvidence[];
+  /** Static resources whose Cache-Control could not be checked because headers were not readable. */
+  cacheHeadersUnavailable: number;
 }
 
 function hasBusinessDetails(page: LocalSeoPage): boolean {
@@ -76,9 +80,10 @@ function hasBusinessDetails(page: LocalSeoPage): boolean {
 export async function runPageAuditDetailed(input: PageAuditInput): Promise<PageAuditResult> {
   const url = input.capture.url;
   const html = collectHtmlEvidence(createRenderedPageReport(input.capture)).auditData;
+  const performancePage = buildPagePerformance(input.capture);
   const data: Record<string, unknown> = {
     ...html,
-    performance: { ...html.performance, pages: [buildPagePerformance(input.capture)] },
+    performance: { ...html.performance, pages: [performancePage] },
     accessibility: { pages: [{ url, axe: input.axe }] },
   };
   const report = await createPageEngine().run({ target: { url }, data, options: {} });
@@ -87,6 +92,8 @@ export async function runPageAuditDetailed(input: PageAuditInput): Promise<PageA
     localBusinessApplicable: html.localSeo.pages.some(hasBusinessDetails),
     schemaEntities: html.schema.pages[0]?.entities ?? [],
     schemaSyntaxErrors: html.schema.pages[0]?.syntaxErrors ?? [],
+    trackingTags: html.tracking.pages[0]?.tags ?? [],
+    cacheHeadersUnavailable: countUnreadableCacheHeaders(performancePage.resources),
   };
 }
 

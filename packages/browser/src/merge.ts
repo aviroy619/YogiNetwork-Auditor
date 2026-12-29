@@ -254,6 +254,8 @@ export function mergePerformanceEvidence(
     contentType: null,
     contentEncoding: null,
     cacheControl: null,
+    // Resource Timing never exposes response headers.
+    headersRead: false,
     thirdParty: resource.thirdParty,
     durationMs: resource.durationMs,
     naturalWidth: null,
@@ -306,6 +308,7 @@ export function mergeTrackingEvidence(
       requestsWhileDenied: null,
     },
     payloadSamples: html.tracking.payloadSamples,
+    scriptSamples: html.tracking.scriptSamples,
     pageviewCount: undefined,
     conversionEvents: undefined,
     serverSide: undefined,

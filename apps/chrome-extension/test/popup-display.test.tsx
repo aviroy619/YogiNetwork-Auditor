@@ -1,18 +1,28 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Discovery, Score } from '../src/popup/popup.js';
+import { AREAS, ScoreRing, scoreTone } from '../src/popup/popup.js';
+import { Icon } from '../src/popup/icons.js';
 
-describe('popup evidence display', () => {
-  it('shows schema formats, types and expandable properties', () => {
-    const html = renderToStaticMarkup(<Discovery view="structured-data" data={{ business: { names: [], addresses: [], phones: [], emails: [], hours: [], maps: [], social: [] }, schema: { types: ['LocalBusiness'], entities: [{ types: ['LocalBusiness'], format: 'json-ld', properties: { name: 'Example' } }], syntaxErrors: [], jsonLdParseErrors: 1, microdataScopes: 2, rdfaScopes: 3 } }} />);
-    expect(html).toContain('LocalBusiness');
-    expect(html).toContain('JSON-LD syntax errors:');
-    expect(html).toContain('Microdata scopes: 2');
-    expect(html).toContain('RDFa scopes: 3');
-    expect(html).toContain('Example');
-  });
+describe('popup display', () => {
   it('uses no substitute score for an unavailable Lighthouse category', () => {
-    expect(renderToStaticMarkup(<Score label="SEO" value={null} />)).toContain('—');
-    expect(renderToStaticMarkup(<Score label="SEO" value={91} />)).toContain('good');
+    expect(renderToStaticMarkup(<ScoreRing label="SEO" value={null} />)).toContain('—');
+    expect(renderToStaticMarkup(<ScoreRing label="SEO" value={91} />)).toContain('ring good');
+  });
+  it('colours scores by band', () => {
+    expect(scoreTone(90)).toBe('good');
+    expect(scoreTone(89)).toBe('average');
+    expect(scoreTone(50)).toBe('average');
+    expect(scoreTone(49)).toBe('poor');
+  });
+  it('renders icons as decorative outline SVGs', () => {
+    const html = renderToStaticMarkup(<Icon name="store" size={20} />);
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain('stroke="currentColor"');
+    expect(html).toContain('fill="none"');
+  });
+  it('lists the six audit areas', () => {
+    expect(AREAS.map((area) => area.label)).toEqual([
+      'Local SEO & business info', 'Technical SEO', 'Structured data', 'Performance', 'Accessibility', 'Analytics & tracking',
+    ]);
   });
 });

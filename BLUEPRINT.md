@@ -154,12 +154,76 @@ docker exec internal-caddy wget -S -O- http://yoginetwork-psi-api:8080/health
 
 After public routing and TLS are activated, verify https://api.yoginetwork.in/health, both client IPs, spoofed forwarding header rejection, live PSI test results, cache hits and quotas.
 
-### Deployment Status (2026-12-29)
+## Project Status (2026-12-29)
 
-- Implemented code pushed to main, with deployment adaptation reported at commit 8a30548.
-- Repository cloned successfully using a dedicated read-only key.
-- Docker image built successfully on Hetzner; API and Redis containers both reported healthy.
+Checked by reading the code at commit 1673479 on main. Nothing was built, run or tested during this check. Test results below are earlier reports.
+
+Status words: **Done** = code exists and earlier tests were reported passing. **Verify** = built, never proven in real use. **Fix** = known defect. **Not started** = no code in the repository.
+
+### Phase Status
+
+| Phase | Item | Status |
+|---|---|---|
+| 1 | Contracts, core engine | Done |
+| 1 | Rule packages: local SEO, conversion, technical SEO, schema, performance, accessibility, tracking | Done |
+| 2 | Crawler (robots.txt, sitemaps, SSRF protection) | Done |
+| 2 | Collectors: HTML, browser DOM, axe, Lighthouse | Done |
+| 2 | Playwright browser audit (packages/browser) | Verify: Chromium integration tests are skipped unless YOGI_BROWSER_INTEGRATION=1 |
+| 2 | Reporting (JSON and Markdown) | Done |
+| 2 | CLI | Not started |
+| 2 | NPM package | Not started: every package is private and there is no LICENSE file |
+| 3 | Chrome extension, local audit and popup | Verify on real websites |
+| 3 | Chrome extension, PageSpeed | Fix, then verify |
+| 3 | MCP server | Not started |
+| 3 | Desktop application | Not started |
+| 4 | WordPress plugin, Shopify app | Not started |
+| 5 | Hosted PSI API code | Fix, then verify |
+| 5 | Hosted PSI API deployment | Containers reported healthy; no public route yet |
+
+### Chrome Extension: Done in Code
+
+- Popup redesign: Start, Auditing, Results, PageSpeed and Can't audit screens.
+- Issues grouped by rule, with affected-item counts, category chips and a severity filter.
+- "Detected on page" card for business info, schema and tracking IDs; passed checks listed by category.
+- Highlight on page, copy fix, JSON and Markdown export.
+- Unreadable Cache-Control headers are no longer reported as missing.
+- A phone number or email seen only in script source is Low / Review, not High.
+- Conversion rules are not registered in the extension, as scoped. No Conversion chip is needed.
+
+### Known Defects
+
+| # | Area | Defect | Prompt |
+|---|---|---|---|
+| 1 | API | GET /v1/quota requires an Origin header. Chrome normally omits it on extension GET requests, so "credits left" would never appear. | 1 |
+| 2 | API | Only one ALLOWED_ORIGIN is accepted, so the development and Web Store extension IDs cannot both work. | 1 |
+| 3 | API | A duplicate request gives up after about 60 seconds, but a test may take 120. | 1 |
+| 4 | API | Google errors are not logged, so live failures cannot be diagnosed. | 1 |
+| 5 | API | The README uses the wrong server path and omits the Compose project name, which could start a second stack. | 1 |
+| 6 | Extension | Pages with a query string (including utm tags) are rejected by the API for PageSpeed tests. | 2 |
+| 7 | Extension | Switching Mobile/Desktop keeps showing the other device's scores. | 2 |
+| 8 | Extension | Google's metrics and findings are returned but never displayed. | 2 |
+| 9 | Extension | No link to Yogi Network anywhere, so it cannot generate leads. | 3 |
+
+### Remaining Work, in Order
+
+1. Prompts 1 and 2: fix the API and extension PageSpeed defects. Build and test locally, then push.
+2. Deploy: confirm the server commit matches main, then check internal connectivity, add the internal Caddy route, then the public route and HTTPS.
+3. Verify the live API:
+   - https://api.yoginetwork.in/health returns 200 with a valid certificate.
+   - Mobile and desktop tests return real scores; a repeat test is cached and uses no credit.
+   - A failed test uses no credit; the 11th uncached test in a UTC day is refused.
+   - Two different networks show different client IPs; a spoofed X-Real-IP is ignored.
+4. Verify the extension on at least five real sites: local business, WooCommerce, Shopify, blog and a JavaScript-heavy site. Check all six categories, filters, highlight, exports and the Can't audit screen.
+5. Prompt 3: Web Store readiness. Publish a privacy policy, create the listing, then add the store ID to ALLOWED_ORIGIN.
+6. Prompt 4: CLI and NPM package.
+7. Prompt 5: MCP server.
+8. Desktop, WordPress and Shopify, each needing separate approval.
+
+### Deployment Record
+
+- Server repository cloned with a dedicated read-only key. Adaptation was reported at commit 8a30548; main is now 1673479. The commit on the server is unconfirmed.
+- Docker image built on Hetzner; API and Redis containers reported healthy. The health check fails without Redis and a non-placeholder Google key, so both appear to be configured. The key itself is untested against Google.
 - API DNS record created.
-- Internal Caddy connectivity command returned no visible response: HTTP status and response still require verification.
-- Public and internal Caddy routes, valid HTTPS, actual proxy peer/client IP verification, and live Google PSI requests remain pending.
+- The internal Caddy connectivity command returned no visible response and must be repeated.
+- Internal and public Caddy routes, HTTPS, client IP forwarding and live Google requests are pending.
 - No unrelated applications or routes should be modified.

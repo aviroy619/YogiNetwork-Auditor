@@ -5,3 +5,8 @@ coverage/
 .env.local
 *.log
 apps/chrome-extension/test-artifacts/
+AGENTS.md
+CLAUDE.md
+BLUEPRINT.md
+TASK-*.md
+PROMPTS.md

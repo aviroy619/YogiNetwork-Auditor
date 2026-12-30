@@ -7,6 +7,10 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:firefox": "node scripts/build.mjs --firefox",
+    "lint:firefox": "pnpm dlx web-ext@10.10.0 lint --source-dir dist-firefox",
+    "start:firefox": "pnpm dlx web-ext@10.10.0 run --source-dir dist-firefox",
+    "package:firefox": "node scripts/build.mjs --firefox && pnpm dlx web-ext@10.10.0 build --source-dir dist-firefox --artifacts-dir release --overwrite-dest --filename local-business-auditor-firefox-{version}.zip",
     "typecheck": "tsc -p tsconfig.json",
     "typecheck:test": "tsc -p tsconfig.test.json",
     "test": "vitest run",

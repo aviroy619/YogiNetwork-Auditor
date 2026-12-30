@@ -88,3 +88,19 @@ describe('runAxeOnPage (mocked page)', () => {
     expect(result.error).toContain('timed out');
   });
 });
+
+describe('sites with a strict Content-Security-Policy', () => {
+  it('loads axe-core through the browser when inline scripts are blocked', async () => {
+    const evaluated: unknown[] = [];
+    const page = {
+      addScriptTag: async () => { throw new Error('Refused to execute inline script'); },
+      evaluate: async (work: unknown) => {
+        evaluated.push(work);
+        return typeof work === 'string' ? undefined : { violations: [], passes: [], incomplete: [], inapplicable: [] };
+      },
+    };
+    const result = await runAxeOnPage(page as never);
+    expect(result.status).toBe('completed');
+    expect(typeof evaluated[0]).toBe('string');
+  });
+});

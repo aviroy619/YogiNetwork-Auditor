@@ -4,4 +4,7 @@ packages:
   - "packages/collectors/*"
   - "apps/*"
 allowBuilds:
+  electron-winstaller: false
   esbuild: true
+minimumReleaseAgeExclude:
+  - electron@45.8.3

@@ -1,4 +1,4 @@
-// Bundles the extension for Chrome. Browsers cannot resolve bare package names,
+// Bundles the extension for Chrome, or for Firefox with --firefox. Browsers cannot resolve bare package names,
 // so every workspace package is inlined into the two entry points.
 import { build } from 'esbuild';
 import { cp, mkdir, rm } from 'node:fs/promises';
@@ -10,7 +10,8 @@ import tailwindcss from '@tailwindcss/postcss';
 import { readFile, writeFile } from 'node:fs/promises';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const dist = join(root, 'dist');
+const firefox = process.argv.includes('--firefox');
+const dist = join(root, firefox ? 'dist-firefox' : 'dist');
 const require = createRequire(import.meta.url);
 
 await rm(dist, { recursive: true, force: true });
@@ -24,14 +25,30 @@ await build({
   bundle: true,
   format: 'esm',
   platform: 'browser',
-  target: 'chrome120',
+  target: firefox ? 'firefox140' : 'chrome120',
   define: { 'process.env.NODE_ENV': '"production"' },
   minify: true,
   sourcemap: false,
   logLevel: 'info',
 });
 
-await cp(join(root, 'manifest.json'), join(dist, 'manifest.json'));
+const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
+if (firefox) {
+  delete manifest.minimum_chrome_version;
+  // Firefox runs the background as an event page, not a service worker.
+  manifest.background = { scripts: [manifest.background.service_worker], type: 'module' };
+  // Show the button in the toolbar instead of hiding it in the extensions menu.
+  manifest.action.default_area = 'navbar';
+  manifest.browser_specific_settings = {
+    gecko: {
+      id: 'local-business-auditor@yoginetwork.in',
+      strict_min_version: '140.0',
+      // The page address leaves the browser only for a PageSpeed test, and Firefox asks first.
+      data_collection_permissions: { required: ['none'], optional: ['browsingActivity'] },
+    },
+  };
+}
+await writeFile(join(dist, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 await mkdir(join(dist, 'popup'), { recursive: true });
 
 // Toolbar and store icons are prebuilt transparent PNGs; copied as-is to the paths the manifest names.

@@ -44,6 +44,8 @@ docker compose -p yoginetwork-psi -f compose.yaml build
 
 Enter the real Google key manually before starting; the checked-in value is intentionally a placeholder. For an existing checkout, run `git pull --ff-only` at its root instead of cloning. When the extension gets a Chrome Web Store ID, change only `ALLOWED_ORIGIN` in `.env`, then recreate the API container; no backend rebuild is needed.
 
+Firefox gives the extension a different random origin on every computer. To accept the Firefox version, add `moz-extension://*` to `ALLOWED_ORIGIN`, separated by a comma. Every Firefox extension can then reach the API, and the daily limits still apply.
+
 After the two Caddyfiles and TLS have been checked, start with `docker compose -p yoginetwork-psi -f compose.yaml up -d`. Check `docker compose -p yoginetwork-psi -f compose.yaml ps` and `curl -fsS https://api.yoginetwork.in/health`. There is no host loopback port for a direct host `curl`. Validate and reload each existing Caddy instance using its current stack management workflow; neither Caddy service is created or replaced by this Compose file.
 
 ## Data and quotas

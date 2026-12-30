@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-firefox/
 coverage/
 .env
 .env.local
@@ -7,6 +8,7 @@ coverage/
 apps/chrome-extension/test-artifacts/
 AGENTS.md
 CLAUDE.md
-BLUEPRINT.md
+BLUEPRINT*.md
 TASK-*.md
 PROMPTS.md
+release/

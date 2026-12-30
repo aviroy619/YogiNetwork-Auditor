@@ -53,12 +53,16 @@ export async function runAxeOnPage(page: Page, options: AxeCollectionOptions = {
     const runOptions: AxeRunOptions = { tags: options.tags ?? [] };
     const raw = await withTimeout((async () => {
       // Keep the handle to our own <script> element only; website scripts are never touched.
-      const scriptHandle = await page.addScriptTag({ content: source });
+      const scriptHandle = await page.addScriptTag({ content: source }).catch(async () => {
+        // A strict Content-Security-Policy blocks inline scripts, so load axe-core through the browser instead.
+        await page.evaluate(source);
+        return null;
+      });
       try {
         return await page.evaluate(runAxeInPage, runOptions);
       } finally {
-        await scriptHandle.evaluate((element) => { element.parentNode?.removeChild(element); }).catch(() => undefined);
-        await scriptHandle.dispose().catch(() => undefined);
+        await scriptHandle?.evaluate((element) => { element.parentNode?.removeChild(element); }).catch(() => undefined);
+        await scriptHandle?.dispose().catch(() => undefined);
       }
     })(), timeoutMs);
     return normalizeAxeResults(raw, options);

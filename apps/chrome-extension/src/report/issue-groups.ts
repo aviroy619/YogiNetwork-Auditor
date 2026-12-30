@@ -287,6 +287,8 @@ export function highlightTargets(group: IssueGroup): { selectors: string[]; imag
   for (const finding of group.findings) {
     for (const item of finding.evidence) {
       if (item.selector) selectors.add(item.selector);
+      // axe-core findings carry the selector as a labelled value.
+      if ((item.label === 'Element selector' || item.label === 'First element selector') && item.value) selectors.add(item.value);
       if (item.label === 'Image source' && item.value) imageSources.add(item.value);
     }
   }

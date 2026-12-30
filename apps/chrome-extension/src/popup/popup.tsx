@@ -12,6 +12,7 @@ import { highlightInPage } from '../audit/highlight.js';
 import {
   RUN_AUDIT_MESSAGE, isAuditResponse, isAuditableUrl, sanitizeErrorMessage, type LabLoad, type PageDiscovery,
 } from '../shared/messages.js';
+import { explainAuditError, UTM_SOURCE } from '../shared/browser.js';
 import { runPageSpeed, type LighthouseCategory, type LighthouseResult, type Strategy } from './psi.js';
 import { Icon, type IconName } from './icons.js';
 
@@ -36,6 +37,8 @@ export const AREAS: readonly { id: string; label: string; icon: IconName; catego
   { id: 'accessibility', label: 'Accessibility', icon: 'accessibility', categories: ['accessibility'] },
   { id: 'analytics', label: 'Analytics & tracking', icon: 'chart-line', categories: ['analytics'] },
 ];
+
+const HOME_LINK = `https://yoginetwork.in/?utm_source=${UTM_SOURCE}&utm_medium=referral&utm_campaign=local-business-auditor`;
 
 function hostnameOf(url: string | undefined): string {
   if (!url) return '';
@@ -203,7 +206,7 @@ function StartScreen({ host, error, last, onAudit, onOpenLast }: { host: string;
         <h2 className="card-title">{TOTAL_CHECKS} checks in {AREAS.length} areas</h2>
         <AreaList />
       </section>
-      <p className="footer">Read-only. The auditor never modifies the website. <a href="https://yoginetwork.in/?utm_source=chrome-extension&amp;utm_medium=referral&amp;utm_campaign=local-business-auditor" target="_blank" rel="noopener">Free tool by Yogi Network</a> · <a href="https://yoginetwork.in/local-business-auditor/privacy" target="_blank" rel="noopener">Privacy</a></p>
+      <p className="footer">Read-only. The auditor never modifies the website. <a href={HOME_LINK} target="_blank" rel="noopener">Free tool by Yogi Network</a> · <a href="https://yoginetwork.in/local-business-auditor/privacy" target="_blank" rel="noopener">Privacy</a></p>
     </>
   );
 }
@@ -522,7 +525,7 @@ function ResultsScreen({ audit, psi, onPageSpeed, onHighlight, notice }: { audit
       </section>
       {audit.discovery && <DetectedCard discovery={audit.discovery} />}
       <PassedSection report={report} />
-      <p className="footer small">{report.summary.rulesRegistered || TOTAL_CHECKS} checks · read-only, never changes your site · <a href="https://yoginetwork.in/?utm_source=chrome-extension&amp;utm_medium=referral&amp;utm_campaign=local-business-auditor" target="_blank" rel="noopener">Free tool by Yogi Network</a> · <a href="https://yoginetwork.in/local-business-auditor/privacy" target="_blank" rel="noopener">Privacy</a></p>
+      <p className="footer small">{report.summary.rulesRegistered || TOTAL_CHECKS} checks · read-only, never changes your site · <a href={HOME_LINK} target="_blank" rel="noopener">Free tool by Yogi Network</a> · <a href="https://yoginetwork.in/local-business-auditor/privacy" target="_blank" rel="noopener">Privacy</a></p>
     </>
   );
 }
@@ -707,7 +710,7 @@ function App(): React.JSX.Element {
       chrome.storage.local.set({ [LAST_AUDIT_KEY]: stored }).catch(() => undefined);
     } catch (caught) {
       if (id !== runId.current) return;
-      const message = sanitizeErrorMessage(caught);
+      const message = explainAuditError(sanitizeErrorMessage(caught));
       setError(message);
       setScreen(/only http and https/i.test(message) ? 'blocked' : 'start');
     } finally {
@@ -731,7 +734,7 @@ function App(): React.JSX.Element {
       const [result] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: highlightInPage, args: [selectors, imageSources] });
       const count = typeof result?.result === 'number' ? result.result : 0;
       setNotice(count > 0 ? `Outlined ${count} ${count === 1 ? 'element' : 'elements'} on the page.` : 'These elements could not be found on the page now.');
-    } catch (caught) { setNotice(sanitizeErrorMessage(caught)); }
+    } catch (caught) { setNotice(explainAuditError(sanitizeErrorMessage(caught))); }
   }
 
   const report = screen === 'results' || screen === 'pagespeed' ? audit?.report ?? null : null;

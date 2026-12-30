@@ -1,3 +1,5 @@
+import { CONSENT_DECLINED, requestPageAddressConsent } from '../shared/browser.js';
+
 export type Strategy = 'mobile' | 'desktop';
 export type LighthouseCategory = 'performance' | 'accessibility' | 'seo' | 'best-practices';
 export interface LighthouseFinding { id: string; title: string; description: string; score: number | null; displayValue: string | null; category: LighthouseCategory[]; savingsMs: number | null; }
@@ -26,6 +28,7 @@ async function installationId(): Promise<string> {
 export async function runPageSpeed(url: string, strategy: Strategy): Promise<LighthouseResult> {
   const prepared = preparePageSpeedUrl(url);
   if (prepared.error) throw new Error(prepared.error);
+  if (!await requestPageAddressConsent()) throw new Error(CONSENT_DECLINED);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 145000);
   let response: Response;
